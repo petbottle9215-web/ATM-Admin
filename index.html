@@ -55,31 +55,49 @@
         }
         .reg-offer-controls {
             display: flex;
-            gap: 6px;
-            margin-top: 8px;
+            gap: 8px;
+            margin-top: 10px;
             flex-wrap: wrap;
+            align-items: center;
         }
-        .btn-offer-amt {
-            background: #444;
+        .reg-offer-input {
+            width: 115px !important;
+            margin-top: 0 !important;
+            padding: 7px 10px !important;
+            font-size: 14px !important;
+            font-weight: bold !important;
+            text-align: center !important;
+            border: 1.5px solid #80deea !important;
+            border-radius: 7px !important;
+            background: #fff !important;
+            color: #000 !important;
+        }
+        .btn-offer-save {
+            background: #0284c7;
             color: #fff;
-            border: 1px solid #80deea;
-            border-radius: 6px;
-            padding: 6px 12px;
+            border: 1px solid #7dd3fc;
+            border-radius: 7px;
+            padding: 8px 14px;
             font-size: 12.5px;
             font-weight: bold;
             cursor: pointer;
         }
-        .btn-offer-amt.active {
-            background: #009688;
+        .btn-offer-cancel {
+            background: #555;
             color: #fff;
-            border-color: #ffd700;
+            border: 1px solid #aaa;
+            border-radius: 7px;
+            padding: 8px 12px;
+            font-size: 12.5px;
+            font-weight: bold;
+            cursor: pointer;
         }
         .btn-offer-stop {
             background: #d32f2f;
             color: #fff;
             border: none;
-            border-radius: 6px;
-            padding: 6px 12px;
+            border-radius: 7px;
+            padding: 8px 12px;
             font-size: 12.5px;
             font-weight: bold;
             cursor: pointer;
@@ -89,8 +107,8 @@
             background: #2e7d32;
             color: #fff;
             border: none;
-            border-radius: 6px;
-            padding: 6px 12px;
+            border-radius: 7px;
+            padding: 8px 12px;
             font-size: 12.5px;
             font-weight: bold;
             cursor: pointer;
@@ -532,12 +550,13 @@
 
     <div class="reg-offer-box">
         <div class="reg-offer-header">
-            <span id="regOfferStatusText">🎁 نیا کسٹمر رجسٹر بیلنس: آن (Rs. 50)</span>
+            <span id="regOfferStatusText">🎁 نیا کسٹمر رجسٹر بیلنس (صرف ایک بار): آن (Rs. 50)</span>
             <span id="regOfferBadge" style="color:#ffd700;">فعال</span>
         </div>
         <div class="reg-offer-controls">
-            <button type="button" id="ldBtn50" class="btn-offer-amt active" onclick="setRegOfferAmount(50)">Rs. 50</button>
-            <button type="button" id="ldBtn100" class="btn-offer-amt" onclick="setRegOfferAmount(100)">Rs. 100</button>
+            <input type="number" id="ldRegAmountInput" class="reg-offer-input" min="0" step="1" placeholder="رقم (Rs.)" value="50">
+            <button type="button" id="ldBtnSaveOffer" class="btn-offer-save" onclick="saveRegOfferAmount()">💾 سیو</button>
+            <button type="button" id="ldBtnCancelOffer" class="btn-offer-cancel" onclick="cancelRegOfferInput()">✖ کینسل</button>
             <button type="button" id="ldBtnToggleOffer" class="btn-offer-stop" onclick="toggleRegOffer()">آفر ختم کریں</button>
         </div>
     </div>
@@ -694,6 +713,7 @@
     let showingWinnerOnLCD = false;
     let latestWinnerData = null;
     let regOfferState = { enabled: true, amount: 50 };
+    let isEditingOfferInput = false;
     let isViewingFullImage = false;
     let activeCustomerId = null;
     let activeShopkeeperForHistory = null;
@@ -835,11 +855,10 @@
         }
     });
 
-    function renderRegOfferBox() {
+    function renderRegOfferBox(forceSyncInput = false) {
         const statusEl = document.getElementById('regOfferStatusText');
         const badgeEl = document.getElementById('regOfferBadge');
-        const btn50 = document.getElementById('ldBtn50');
-        const btn100 = document.getElementById('ldBtn100');
+        const inpEl = document.getElementById('ldRegAmountInput');
         const toggleBtn = document.getElementById('ldBtnToggleOffer');
 
         if (statusEl) {
@@ -851,8 +870,9 @@
             badgeEl.innerText = regOfferState.enabled ? "فعال" : "ختم";
             badgeEl.style.color = regOfferState.enabled ? "#ffd700" : "#ff8a80";
         }
-        if (btn50) btn50.classList.toggle('active', Number(regOfferState.amount) === 50);
-        if (btn100) btn100.classList.toggle('active', Number(regOfferState.amount) === 100);
+        if (inpEl && (forceSyncInput || !isEditingOfferInput)) {
+            inpEl.value = String(regOfferState.amount);
+        }
         if (toggleBtn) {
             if (regOfferState.enabled) {
                 toggleBtn.className = "btn-offer-stop";
@@ -864,32 +884,54 @@
         }
     }
 
+    const offerInputNode = document.getElementById('ldRegAmountInput');
+    if (offerInputNode) {
+        offerInputNode.addEventListener('focus', () => { isEditingOfferInput = true; });
+        offerInputNode.addEventListener('input', () => { isEditingOfferInput = true; });
+        offerInputNode.addEventListener('blur', () => {
+            setTimeout(() => { isEditingOfferInput = false; }, 150);
+        });
+    }
+
     db.collection("app_settings").doc("registration_offer").onSnapshot(snap => {
         if (snap.exists) {
             const d = snap.data() || {};
             regOfferState.enabled = d.enabled !== false;
-            regOfferState.amount = Number(d.amount) === 100 ? 100 : 50;
+            const parsedAmt = parseFloat(d.amount);
+            regOfferState.amount = isFinite(parsedAmt) && parsedAmt >= 0 ? parsedAmt : 50;
         }
-        renderRegOfferBox();
+        renderRegOfferBox(false);
         filterUsers();
     });
 
-    function setRegOfferAmount(amt) {
-        const cleanAmt = Number(amt) === 100 ? 100 : 50;
-        regOfferState.amount = cleanAmt;
-        renderRegOfferBox();
+    function saveRegOfferAmount() {
+        const inpEl = document.getElementById('ldRegAmountInput');
+        const val = parseFloat(inpEl ? inpEl.value : "");
+        if (!isFinite(val) || val < 0) {
+            return alert("براہِ کرم درست رقم (0 یا اس سے زیادہ) لکھیں!");
+        }
+        regOfferState.amount = val;
+        isEditingOfferInput = false;
+        renderRegOfferBox(true);
         db.collection("app_settings").doc("registration_offer").set({
             enabled: regOfferState.enabled,
-            amount: cleanAmt
-        }, { merge: true });
+            amount: val
+        }, { merge: true })
+            .then(() => alert(`✅ رجسٹر بیلنس Rs. ${val} فائر بیس میں سیو ہو گیا!`))
+            .catch(err => alert("خرابی: " + err.message));
+    }
+
+    function cancelRegOfferInput() {
+        isEditingOfferInput = false;
+        renderRegOfferBox(true);
     }
 
     function toggleRegOffer() {
         regOfferState.enabled = !regOfferState.enabled;
-        renderRegOfferBox();
+        renderRegOfferBox(false);
         db.collection("app_settings").doc("registration_offer").set({
             enabled: regOfferState.enabled,
-            amount: Number(regOfferState.amount) === 100 ? 100 : 50
+            amount: regOfferState.amount
         }, { merge: true });
     }
 
@@ -926,7 +968,9 @@
             return;
         }
 
-        const bonusAmt = Number(regOfferState.amount) === 100 ? 100 : 50;
+        const bonusAmt = isFinite(parseFloat(regOfferState.amount)) && parseFloat(regOfferState.amount) >= 0
+            ? parseFloat(regOfferState.amount)
+            : 50;
         const nowMs = Date.now();
         try {
             await db.collection("customers").doc(docId).set({
@@ -1356,7 +1400,6 @@
                 updatedAt: firebase.firestore.FieldValue.serverTimestamp()
             }, { merge: true });
 
-            // متعلقہ شاپ کیپر کا کسٹمر ریٹ بھی اپڈیٹ کریں
             const matchingShops = allShopkeepers.filter(s => String(s.machineId || "").trim().toLowerCase() === rawMid.toLowerCase());
             for (const sk of matchingShops) {
                 await db.collection("shopkeepers").doc(sk.id).set({
