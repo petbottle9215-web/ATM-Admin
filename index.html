@@ -35,12 +35,32 @@
             font-size: 14px;
         }
 
-        .reg-offer-box {
+        .reg-offer-strip-btn {
+            background: linear-gradient(45deg, #00838f, #005662);
+            color: #e0f7fa;
+            width: 100%;
+            padding: 13px 14px;
+            border: 1.5px solid #00bcd4;
+            border-radius: 8px;
+            margin-top: 4px;
+            margin-bottom: 0;
+            font-size: 14.5px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            text-align: right;
+        }
+        .reg-offer-panel {
+            display: none;
             background: #232323;
             border: 1.5px solid #00bcd4;
-            border-radius: 10px;
-            padding: 10px 12px;
-            margin-bottom: 12px;
+            border-top: none;
+            border-radius: 0 0 8px 8px;
+            padding: 12px;
+            margin-bottom: 14px;
             text-align: right;
         }
         .reg-offer-header {
@@ -61,7 +81,7 @@
             align-items: center;
         }
         .reg-offer-input {
-            width: 115px !important;
+            width: 120px !important;
             margin-top: 0 !important;
             padding: 7px 10px !important;
             font-size: 14px !important;
@@ -114,12 +134,20 @@
             cursor: pointer;
             margin-right: auto;
         }
+        .reg-offer-msg {
+            margin-top: 8px;
+            font-size: 12.5px;
+            font-weight: bold;
+            color: #a5d6a7;
+            min-height: 16px;
+        }
 
         .lcd-screen {
             background: #000;
             border: 3px solid #ffd700;
             border-radius: 10px;
             padding: 10px 8px;
+            margin-top: 14px;
             margin-bottom: 15px;
             min-height: 124px;
             display: flex;
@@ -548,9 +576,13 @@
         <span class="draw-count-badge" id="totalDrawCustomersCount">0</span>
     </div>
 
-    <div class="reg-offer-box">
+    <button type="button" id="regOfferStripBtn" class="reg-offer-strip-btn" onclick="toggleRegOfferPanel()">
+        <span id="regOfferStripLabel">🎁 نیا کسٹمر رجسٹر بیلنس (صرف ایک بار): آن (Rs. 50)</span>
+        <span id="regOfferArrow">▼</span>
+    </button>
+    <div id="regOfferPanel" class="reg-offer-panel">
         <div class="reg-offer-header">
-            <span id="regOfferStatusText">🎁 نیا کسٹمر رجسٹر بیلنس (صرف ایک بار): آن (Rs. 50)</span>
+            <span id="regOfferStatusText">موجودہ اسٹیٹس: آن (Rs. 50)</span>
             <span id="regOfferBadge" style="color:#ffd700;">فعال</span>
         </div>
         <div class="reg-offer-controls">
@@ -559,6 +591,7 @@
             <button type="button" id="ldBtnCancelOffer" class="btn-offer-cancel" onclick="cancelRegOfferInput()">✖ کینسل</button>
             <button type="button" id="ldBtnToggleOffer" class="btn-offer-stop" onclick="toggleRegOffer()">آفر ختم کریں</button>
         </div>
+        <div id="regOfferMsg" class="reg-offer-msg"></div>
     </div>
 
     <div class="lcd-screen" id="lcdDisplay">
@@ -855,16 +888,45 @@
         }
     });
 
+    function toggleRegOfferPanel() {
+        const panel = document.getElementById('regOfferPanel');
+        const arrow = document.getElementById('regOfferArrow');
+        if (!panel) return;
+        const isOpen = panel.style.display === "block";
+        panel.style.display = isOpen ? "none" : "block";
+        if (arrow) arrow.innerText = isOpen ? "▼" : "▲";
+        if (!isOpen) {
+            const inp = document.getElementById('ldRegAmountInput');
+            if (inp) {
+                inp.value = String(regOfferState.amount);
+                inp.focus();
+            }
+        }
+    }
+
+    function showRegOfferMessage(msg, isErr) {
+        const el = document.getElementById('regOfferMsg');
+        if (!el) return;
+        el.style.color = isErr ? "#ff8a80" : "#a5d6a7";
+        el.innerText = msg || "";
+    }
+
     function renderRegOfferBox(forceSyncInput = false) {
+        const stripLabel = document.getElementById('regOfferStripLabel');
         const statusEl = document.getElementById('regOfferStatusText');
         const badgeEl = document.getElementById('regOfferBadge');
         const inpEl = document.getElementById('ldRegAmountInput');
         const toggleBtn = document.getElementById('ldBtnToggleOffer');
 
+        const summaryText = regOfferState.enabled
+            ? `🎁 نیا کسٹمر رجسٹر بیلنس (صرف ایک بار): آن (Rs. ${regOfferState.amount})`
+            : `⛔ نیا کسٹمر رجسٹر بیلنس: ختم / آف`;
+
+        if (stripLabel) stripLabel.innerText = summaryText;
         if (statusEl) {
             statusEl.innerText = regOfferState.enabled
-                ? `🎁 نیا کسٹمر رجسٹر بیلنس (صرف ایک بار): آن (Rs. ${regOfferState.amount})`
-                : `⛔ نیا کسٹمر رجسٹر بیلنس: ختم / آف`;
+                ? `موجودہ اسٹیٹس: آن (Rs. ${regOfferState.amount})`
+                : `موجودہ اسٹیٹس: ختم / آف`;
         }
         if (badgeEl) {
             badgeEl.innerText = regOfferState.enabled ? "فعال" : "ختم";
@@ -887,7 +949,10 @@
     const offerInputNode = document.getElementById('ldRegAmountInput');
     if (offerInputNode) {
         offerInputNode.addEventListener('focus', () => { isEditingOfferInput = true; });
-        offerInputNode.addEventListener('input', () => { isEditingOfferInput = true; });
+        offerInputNode.addEventListener('input', () => {
+            isEditingOfferInput = true;
+            showRegOfferMessage("", false);
+        });
         offerInputNode.addEventListener('blur', () => {
             setTimeout(() => { isEditingOfferInput = false; }, 150);
         });
@@ -908,7 +973,8 @@
         const inpEl = document.getElementById('ldRegAmountInput');
         const val = parseFloat(inpEl ? inpEl.value : "");
         if (!isFinite(val) || val < 0) {
-            return alert("براہِ کرم درست رقم (0 یا اس سے زیادہ) لکھیں!");
+            showRegOfferMessage("براہِ کرم درست رقم (0 یا اس سے زیادہ) لکھیں!", true);
+            return;
         }
         regOfferState.amount = val;
         isEditingOfferInput = false;
@@ -917,13 +983,14 @@
             enabled: regOfferState.enabled,
             amount: val
         }, { merge: true })
-            .then(() => alert(`✅ رجسٹر بیلنس Rs. ${val} فائر بیس میں سیو ہو گیا!`))
-            .catch(err => alert("خرابی: " + err.message));
+            .then(() => showRegOfferMessage(`✅ رجسٹر بیلنس Rs. ${val} فائر بیس میں سیو ہو گیا!`, false))
+            .catch(err => showRegOfferMessage("خرابی: " + err.message, true));
     }
 
     function cancelRegOfferInput() {
         isEditingOfferInput = false;
         renderRegOfferBox(true);
+        showRegOfferMessage("↩ تبدیلی کینسل کر دی گئی؛ پرانی سیو شدہ رقم واپس آ گئی۔", false);
     }
 
     function toggleRegOffer() {
@@ -932,7 +999,9 @@
         db.collection("app_settings").doc("registration_offer").set({
             enabled: regOfferState.enabled,
             amount: regOfferState.amount
-        }, { merge: true });
+        }, { merge: true })
+            .then(() => showRegOfferMessage(regOfferState.enabled ? "✅ آفر آن کر دی گئی!" : "⛔ آفر ختم کر دی گئی!", false))
+            .catch(err => showRegOfferMessage("خرابی: " + err.message, true));
     }
 
     async function creditOneTimeWelcomeBalanceIfNeverClaimed(docId, data) {
