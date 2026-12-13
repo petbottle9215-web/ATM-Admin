@@ -1,0 +1,1948 @@
+<!DOCTYPE html>
+<html lang="ur" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AFUMA - Lucky Draw & Admin Panel</title>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Arial, sans-serif; background: #1a1a1a; color: white; text-align: center; padding: 10px; margin: 0; }
+        .container { max-width: 540px; margin: auto; background: #2c2c2c; padding: 15px; border-radius: 15px; border: 2px solid #ffd700; min-height: 95vh; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        h2, h3, h4 { margin: 10px 0 12px 0; }
+        h2 { color: #ffd700; text-shadow: 1px 1px 5px black; }
+
+        .draw-count-strip {
+            background: linear-gradient(90deg, #004d40, #009688, #004d40);
+            border: 1.5px solid #ffd700;
+            border-radius: 10px;
+            padding: 8px 12px;
+            margin-bottom: 10px;
+            font-size: 14px;
+            font-weight: bold;
+            color: #fffde7;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+        .draw-count-badge {
+            background: #ffd700;
+            color: #000;
+            padding: 2px 10px;
+            border-radius: 999px;
+            font-weight: 900;
+            font-size: 14px;
+        }
+
+        .reg-offer-box {
+            background: #232323;
+            border: 1.5px solid #00bcd4;
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin-bottom: 12px;
+            text-align: right;
+        }
+        .reg-offer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            font-size: 13px;
+            font-weight: bold;
+            color: #80deea;
+        }
+        .reg-offer-controls {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+        .btn-offer-amt {
+            background: #444;
+            color: #fff;
+            border: 1px solid #80deea;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 12.5px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .btn-offer-amt.active {
+            background: #009688;
+            color: #fff;
+            border-color: #ffd700;
+        }
+        .btn-offer-stop {
+            background: #d32f2f;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 12.5px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-right: auto;
+        }
+        .btn-offer-start {
+            background: #2e7d32;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 6px 12px;
+            font-size: 12.5px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-right: auto;
+        }
+
+        .lcd-screen {
+            background: #000;
+            border: 3px solid #ffd700;
+            border-radius: 10px;
+            padding: 10px 8px;
+            margin-bottom: 15px;
+            min-height: 124px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 0 0 15px #ffd700;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .prize-reel-wrapper { width: 100%; overflow: hidden; position: relative; direction: ltr; }
+        .prize-reel-track {
+            display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center;
+            width: max-content; will-change: transform; animation: reelContinuousLine 16s linear infinite;
+        }
+        .prize-reel-track.paused { animation-play-state: paused; }
+        .prize-reel-group {
+            display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center;
+            gap: 10px; padding-right: 10px; flex-shrink: 0;
+        }
+        @keyframes reelContinuousLine {
+            0% { transform: translate3d(0, 0, 0); }
+            100% { transform: translate3d(-50%, 0, 0); }
+        }
+        .reel-prize-item {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: #141414; border: 1.5px solid #ffd700; border-radius: 8px;
+            padding: 6px 8px; width: 78px; flex-shrink: 0; cursor: pointer;
+        }
+        .reel-prize-img { width: 56px; height: 56px; object-fit: contain; background: #fff; border-radius: 6px; display: block; pointer-events: none; }
+        .reel-prize-name {
+            color: #ffd700; font-size: 11px; font-weight: bold; margin-top: 4px;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 72px;
+            text-align: center; direction: rtl; pointer-events: none;
+        }
+
+        .lcd-content { display: flex; align-items: center; gap: 12px; text-align: right; width: 100%; padding: 0 4px; box-sizing: border-box; }
+        .lcd-img { width: 74px; height: 74px; object-fit: contain; background: #fff; border-radius: 6px; border: 2px solid gold; cursor: pointer; flex-shrink: 0; }
+        .lcd-text { flex: 1; min-width: 0; }
+        .lcd-text b { color: gold; font-size: 18px; display: block; }
+        .lcd-phone { color: #80deea; font-size: 13.5px; font-weight: bold; margin-top: 3px; direction: ltr; text-align: right; }
+        .lcd-congrats { color: #00ff00; font-size: 14px; font-weight: bold; margin-top: 4px; }
+        .lcd-prize-line { color: #ffd700; font-family: 'Courier New', monospace; font-size: 12.5px; font-weight: bold; margin-top: 4px; }
+        .btn-reel-resume {
+            margin-top: 7px; background: #ffd700; color: #000; border: none;
+            border-radius: 6px; padding: 4px 10px; font-size: 11.5px; font-weight: bold; cursor: pointer;
+        }
+
+        .image-viewer-page {
+            position: fixed; inset: 0; background: #0d0d0d; z-index: 9999; display: none;
+            flex-direction: column; align-items: center; justify-content: space-between;
+            padding: 16px; box-sizing: border-box;
+        }
+        .image-viewer-page.active { display: flex; }
+        .viewer-topbar { width: 100%; max-width: 540px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+        .btn-viewer-back { background: #ffd700; color: #000; border: none; border-radius: 10px; padding: 10px 16px; font-size: 15px; font-weight: bold; cursor: pointer; }
+        .viewer-title { color: #ffd700; font-size: 17px; font-weight: bold; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .viewer-img-box { flex: 1; width: 100%; max-width: 540px; display: flex; align-items: center; justify-content: center; margin: 14px 0; overflow: hidden; }
+        .viewer-full-img { max-width: 100%; max-height: 78vh; object-fit: contain; background: #fff; border: 3px solid #ffd700; border-radius: 14px; padding: 8px; box-shadow: 0 0 25px rgba(255, 215, 0, 0.35); box-sizing: border-box; }
+        .viewer-footer-note { color: #ccc; font-size: 13px; margin-bottom: 6px; }
+
+        .accordion-btn {
+            background: #444; color: gold; width: 100%; padding: 14px 15px;
+            border: 1px solid gold; border-radius: 8px; margin-top: 12px;
+            font-size: 15.5px; font-weight: bold; cursor: pointer;
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .accordion-content { display: none; padding: 12px; background: #333; border: 1px solid gold; border-radius: 0 0 8px 8px; text-align: right; }
+
+        .live-draw-box { background: #E0F7FA; border: 3px solid #009688; border-radius: 10px; padding: 15px; color: black; text-align: center; }
+        .draw-btn-row { display: flex; gap: 8px; margin-bottom: 10px; }
+        .w-input { width: 90%; padding: 10px; margin: 5px 0; border: 2px solid #009688; border-radius: 5px; text-align: center; font-weight: bold; font-size: 18px; color: #d32f2f; background: #fff; }
+        .w-input.manual-active { background: #fffde7; border-color: #ff9800; color: #000; }
+
+        .btn-random-pick { background: linear-gradient(45deg, #FF5722, #D84315); color: white; flex: 1; padding: 11px 8px; font-size: 14px; font-weight: bold; border: none; border-radius: 25px; cursor: pointer; }
+        .btn-manual-pick { background: linear-gradient(45deg, #1976D2, #0D47A1); color: white; flex: 1; padding: 11px 8px; font-size: 14px; font-weight: bold; border: none; border-radius: 25px; cursor: pointer; }
+
+        .prize-row { display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid #555; padding: 10px; color: white; background: #222; margin-bottom: 5px; border-radius: 8px; }
+
+        .user-card {
+            background: #ffffff;
+            color: #111;
+            border-right: 6px solid #009688;
+            border-radius: 10px;
+            padding: 10px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.25);
+            transition: transform 0.12s ease, background 0.15s ease;
+        }
+        .user-card:hover { background: #f3fefe; }
+        .user-card:active { transform: scale(0.99); }
+        .user-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 6px;
+            border-bottom: 1px dashed #d0d7de;
+            padding-bottom: 5px;
+        }
+        .free-badge {
+            font-size: 11px;
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 999px;
+            display: inline-block;
+        }
+        .free-badge.is-free { background: #e8f5e9; color: #1b5e20; border: 1px solid #4caf50; }
+        .free-badge.no-free { background: #ffebee; color: #b71c1c; border: 1px solid #ef5350; }
+        .user-card-body {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .prize-img { width: 50px; height: 50px; object-fit: contain; background: white; border-radius: 5px; cursor: pointer; }
+        .winner-row-blink { background: #fffde7; color: black; padding: 10px; margin-top: 5px; border-radius: 5px; display: flex; justify-content: space-between; align-items: center; border: 2px solid #FFC107; cursor: pointer; transition: 0.3s; }
+
+        input, select { width: 100%; padding: 10px; margin-top: 5px; border-radius: 6px; border: 1px solid #888; box-sizing: border-box; font-size: 14px; color: #000; background: #fff; }
+        label.admin-lbl { display: block; font-size: 12.5px; font-weight: bold; color: #ffd700; margin-top: 8px; }
+        .tag { font-size: 10px; padding: 2px 6px; border-radius: 4px; color: white; background: #2196F3; }
+
+        .btn-delete { background: #d32f2f; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 12px; }
+        .btn-edit { background: #1976D2; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 12px; }
+        .btn-approve { background: #2e7d32; color: white; border: none; padding: 7px 11px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 12px; }
+        .btn-reject { background: #e65100; color: white; border: none; padding: 7px 11px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 12px; }
+        .btn-detail { background: #0284c7; color: white; border: none; padding: 6px 10px; border-radius: 6px; cursor: pointer; font-weight: bold; font-size: 12px; }
+        .btn-action { background: #009688; color: white; border: none; padding: 8px 12px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+
+        .admin-card {
+            background: #ffffff;
+            color: #111827;
+            border-radius: 10px;
+            padding: 11px;
+            margin-top: 10px;
+            border-right: 5px solid #0284c7;
+            box-shadow: 0 2px 7px rgba(0,0,0,0.25);
+        }
+        .admin-card-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 9px;
+            padding-top: 8px;
+            border-top: 1px dashed #cbd5e1;
+        }
+        .status-pill {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: bold;
+        }
+        .status-pending { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+        .status-approved { background: #dcfce7; color: #166534; border: 1px solid #22c55e; }
+        .status-rejected { background: #fee2e2; color: #991b1b; border: 1px solid #ef4444; }
+        .receipt-thumb {
+            width: 56px;
+            height: 56px;
+            object-fit: cover;
+            border-radius: 6px;
+            border: 1.5px solid #0284c7;
+            cursor: pointer;
+            margin-top: 6px;
+        }
+
+        /* Sub-Pages Overlay */
+        .subpage-overlay {
+            position: fixed;
+            inset: 0;
+            background: #141414;
+            z-index: 9500;
+            display: none;
+            overflow-y: auto;
+            padding: 12px;
+            box-sizing: border-box;
+        }
+        .subpage-overlay.active { display: block; }
+        .subpage-box {
+            max-width: 540px;
+            margin: auto;
+            background: #252525;
+            border: 2px solid #ffd700;
+            border-radius: 14px;
+            padding: 14px;
+            text-align: right;
+        }
+        .subpage-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid #444;
+            padding-bottom: 10px;
+            margin-bottom: 12px;
+        }
+        .btn-back-sub {
+            background: #ffd700;
+            color: #000;
+            border: none;
+            border-radius: 8px;
+            padding: 8px 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .subpage-nav-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        .btn-sub-nav {
+            flex: 1;
+            min-width: 140px;
+            padding: 10px;
+            border: none;
+            border-radius: 8px;
+            font-weight: bold;
+            font-size: 13px;
+            cursor: pointer;
+            color: #fff;
+        }
+        .btn-add-bal-page { background: linear-gradient(45deg, #00897b, #004d40); border: 1px solid #80cbc4; }
+        .btn-reg-full-page { background: linear-gradient(45deg, #1e88e5, #0d47a1); border: 1px solid #90caf9; }
+
+        .four-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 14px;
+        }
+        .stat-box {
+            background: #1b1b1b;
+            border: 1.5px solid #00bcd4;
+            border-radius: 10px;
+            padding: 10px;
+            text-align: center;
+        }
+        .stat-box.gold { border-color: #ffd700; }
+        .stat-box.green { border-color: #4caf50; }
+        .stat-box.orange { border-color: #ff9800; }
+        .stat-title { font-size: 12px; color: #bbb; margin-bottom: 4px; }
+        .stat-val { font-size: 17px; font-weight: bold; color: #ffd700; }
+
+        .highlighted-water-item {
+            background: #fffde7;
+            color: #111;
+            border: 2px solid #ff9800;
+            border-right: 6px solid #009688;
+            border-radius: 10px;
+            padding: 10px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 8px rgba(255, 193, 7, 0.25);
+        }
+        .highlighted-water-item.latest-strip {
+            border-color: #d32f2f;
+            border-right: 7px solid #d32f2f;
+            background: #fff8e1;
+        }
+        .water-item-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 8px;
+            border-bottom: 1px solid #ffe082;
+            padding-bottom: 6px;
+            margin-bottom: 6px;
+        }
+        .alert-pill {
+            background: #d32f2f;
+            color: #fff;
+            font-size: 10.5px;
+            font-weight: bold;
+            padding: 2px 7px;
+            border-radius: 999px;
+            display: inline-block;
+            margin-right: 6px;
+        }
+        .water-summary-pill {
+            display: inline-block;
+            margin-top: 4px;
+            background: #e0f2f1;
+            color: #004d40;
+            border: 1px solid #009688;
+            border-radius: 6px;
+            padding: 3px 8px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+        .water-meta-grid {
+            font-size: 12.5px;
+            line-height: 1.65;
+            color: #222;
+        }
+        .detail-kv-row {
+            background: #ffffff;
+            color: #111;
+            border-radius: 8px;
+            padding: 10px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-right: 4px solid #0284c7;
+            font-size: 13.5px;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Fullscreen Image Viewer -->
+<div id="imageViewerPage" class="image-viewer-page" role="dialog" aria-modal="true">
+    <div class="viewer-topbar">
+        <button type="button" class="btn-viewer-back" onclick="closeFullImageView()">⬅ واپس جائیں</button>
+        <div class="viewer-title" id="viewerPrizeTitle">تصویر</div>
+    </div>
+    <div class="viewer-img-box">
+        <img id="viewerFullImg" class="viewer-full-img" src="" alt="Full Image">
+    </div>
+    <div class="viewer-footer-note">واپس جانے کے لیے <b>واپس جائیں</b> یا موبائل کا <b>Back</b> بٹن دبائیں</div>
+</div>
+
+<!-- Customer Detail Page -->
+<div id="customerDetailPage" class="subpage-overlay" role="dialog" aria-modal="true">
+    <div class="subpage-box">
+        <div class="subpage-header">
+            <button type="button" class="btn-back-sub" onclick="closeSubPage('customer')">⬅ واپس جائیں</button>
+            <b style="color:#ffd700; font-size:16px;" id="detailCustHeaderTitle">کسٹمر تفصیل</b>
+        </div>
+
+        <div class="subpage-nav-row">
+            <button type="button" class="btn-sub-nav btn-add-bal-page" onclick="openAddBalancePage()">➕ مینول بیلنس ایڈ پیج</button>
+            <button type="button" class="btn-sub-nav btn-reg-full-page" onclick="openFullRegistrationPage()">📝 کسٹمر رجسٹریشن مکمل پیج</button>
+        </div>
+
+        <div class="four-grid">
+            <div class="stat-box gold">
+                <div class="stat-title">کل لیٹر (بیلنس کے مطابق)</div>
+                <div class="stat-val" id="boxTotalLiters">0.00 L</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-title">کل لیٹر رقم (بیلنس کے مطابق)</div>
+                <div class="stat-val" id="boxTotalAmount">Rs. 0.00</div>
+            </div>
+            <div class="stat-box green">
+                <div class="stat-title">بقایا کل لیٹر</div>
+                <div class="stat-val" id="boxRemainingLiters">0.00 L</div>
+            </div>
+            <div class="stat-box orange">
+                <div class="stat-title">بقایا کل رقم</div>
+                <div class="stat-val" id="boxRemainingAmount">Rs. 0.00</div>
+            </div>
+        </div>
+
+        <h3 style="color:#ffd700; font-size:15px; margin:10px 0 8px 0;">💧 موجودہ پانی / ابھی بھرا گیا بلنگ لسٹ (نیا اوپر، پرانا نیچے)</h3>
+        <div id="customerWaterBillingList">لوڈ ہو رہا ہے...</div>
+    </div>
+</div>
+
+<!-- Manual Balance Add Page -->
+<div id="manualBalancePage" class="subpage-overlay" role="dialog" aria-modal="true">
+    <div class="subpage-box">
+        <div class="subpage-header">
+            <button type="button" class="btn-back-sub" onclick="closeSubPage('balance')">⬅ واپس کسٹمر پیج</button>
+            <b style="color:#80deea; font-size:16px;">➕ مینول بیلنس ایڈ پیج</b>
+        </div>
+        <div id="balCustSummary" style="background:#1b1b1b; padding:10px; border-radius:8px; margin-bottom:10px; font-size:13.5px;"></div>
+        <label class="admin-lbl">رقم شامل کریں (Rs.):</label>
+        <input type="number" id="manualBalAmount" placeholder="مثلاً 100" min="1" step="0.5">
+        <label class="admin-lbl">نوٹ / تفصیل:</label>
+        <input type="text" id="manualBalNote" placeholder="مثلاً مینول بیلنس ایڈ" value="مینول بیلنس ایڈ">
+        <button type="button" onclick="saveManualBalance()" style="width:100%; margin-top:12px; padding:12px; background:#009688; color:#fff; font-weight:bold; border:none; border-radius:8px; cursor:pointer; font-size:15px;">✅ بیلنس محفوظ کریں</button>
+    </div>
+</div>
+
+<!-- Complete Customer Registration Page -->
+<div id="fullRegistrationPage" class="subpage-overlay" role="dialog" aria-modal="true">
+    <div class="subpage-box">
+        <div class="subpage-header">
+            <button type="button" class="btn-back-sub" onclick="closeSubPage('registration')">⬅ واپس کسٹمر پیج</button>
+            <b style="color:#90caf9; font-size:16px;">📝 کسٹمر رجسٹریشن مکمل پیج</b>
+        </div>
+        <label class="admin-lbl">کسٹمر کا نام:</label>
+        <input type="text" id="regFullName" placeholder="پورا نام لکھیں">
+        <label class="admin-lbl">موبائل نمبر:</label>
+        <input type="tel" id="regFullPhone" placeholder="03XXXXXXXXX">
+        <label class="admin-lbl">پاسورڈ:</label>
+        <input type="text" id="regFullPassword" placeholder="پاسورڈ درج کریں">
+        <label class="admin-lbl">پن (PIN):</label>
+        <input type="tel" id="regFullPin" maxlength="6" placeholder="4 یا 6 ہندسوں کی پن">
+        <button type="button" onclick="saveCompleteCustomerRegistration()" style="width:100%; margin-top:12px; padding:12px; background:#1976D2; color:#fff; font-weight:bold; border:none; border-radius:8px; cursor:pointer; font-size:15px;">💾 رجسٹریشن محفوظ کریں</button>
+    </div>
+</div>
+
+<!-- Shopkeeper Customer Usage History & Detail Page -->
+<div id="shopHistoryPage" class="subpage-overlay" role="dialog" aria-modal="true">
+    <div class="subpage-box">
+        <div class="subpage-header">
+            <button type="button" class="btn-back-sub" onclick="closeSubPage('shopHistory')">⬅ واپس جائیں</button>
+            <b style="color:#ffd700; font-size:15px;" id="shopHistoryHeader">شاپ کیپر کسٹمر ہسٹری</b>
+        </div>
+        <div id="shopHistoryInfoBar" style="background:#1b1b1b; padding:10px; border-radius:8px; margin-bottom:10px; font-size:13px; color:#80deea;"></div>
+        <div id="shopHistoryCardsList">لوڈ ہو رہا ہے...</div>
+    </div>
+</div>
+
+<!-- Single Usage Detail Page -->
+<div id="usageSingleDetailPage" class="subpage-overlay" role="dialog" aria-modal="true">
+    <div class="subpage-box">
+        <div class="subpage-header">
+            <button type="button" class="btn-back-sub" onclick="closeSubPage('usageDetail')">⬅ واپس ہسٹری پیج</button>
+            <b style="color:#ffd700; font-size:15px;">کسٹمر پانی خریداری تفصیل</b>
+        </div>
+        <div id="usageSingleDetailBody"></div>
+    </div>
+</div>
+
+<div class="container">
+    <h2>🎁 لکی ڈرا و ایڈمن کنٹرول پینل 🎁</h2>
+
+    <div class="draw-count-strip">
+        <span>👥 قرعہ اندازی میں شامل کل کسٹمرز:</span>
+        <span class="draw-count-badge" id="totalDrawCustomersCount">0</span>
+    </div>
+
+    <div class="reg-offer-box">
+        <div class="reg-offer-header">
+            <span id="regOfferStatusText">🎁 نیا کسٹمر رجسٹر بیلنس: آن (Rs. 50)</span>
+            <span id="regOfferBadge" style="color:#ffd700;">فعال</span>
+        </div>
+        <div class="reg-offer-controls">
+            <button type="button" id="ldBtn50" class="btn-offer-amt active" onclick="setRegOfferAmount(50)">Rs. 50</button>
+            <button type="button" id="ldBtn100" class="btn-offer-amt" onclick="setRegOfferAmount(100)">Rs. 100</button>
+            <button type="button" id="ldBtnToggleOffer" class="btn-offer-stop" onclick="toggleRegOffer()">آفر ختم کریں</button>
+        </div>
+    </div>
+
+    <div class="lcd-screen" id="lcdDisplay">
+        <div style="color: #666;">انعامات کی تصاویر لوڈ ہو رہی ہیں...</div>
+    </div>
+
+    <!-- 1. Live Lucky Draw -->
+    <button class="accordion-btn" onclick="toggle('secLuckyDraw')" style="background: linear-gradient(45deg, #009688, #004d40); color: white;">
+        <span>🔥 لائیو انعام نکالیں 🔥</span> <span>▼</span>
+    </button>
+    <div id="secLuckyDraw" class="accordion-content">
+        <div class="live-draw-box">
+            <div class="draw-btn-row">
+                <button class="btn-random-pick" onclick="pickRandomUser()">🎲 آٹومیٹک یوزر سلیکٹ</button>
+                <button class="btn-manual-pick" onclick="enableManualUser()">✍️ مینوال ایڈ کریں</button>
+            </div>
+            <div id="manualHintText" style="font-size:12px; color:#0D47A1; font-weight:bold; margin-bottom:6px; display:none;">
+                مینوال موڈ آن ہے: جس کسٹمر کو انعام دینا ہے اس کا نام اور موبائل نمبر لکھیں
+            </div>
+            <input type="text" id="winName" class="w-input" style="width: 90% !important;" placeholder="خوش نصیب کا نام" readonly>
+            <input type="tel" id="winPhone" class="w-input" style="width: 90% !important;" placeholder="موبائل نمبر" readonly>
+        </div>
+    </div>
+
+    <!-- 2. Machine Rate & Flow Sensor Settings -->
+    <button class="accordion-btn" onclick="toggle('secMachineRate')" style="background: linear-gradient(45deg, #0284c7, #0369a1); color: white;">
+        <span>⚙️ مشین ریٹ اور فلو سنسر سیٹنگ</span> <span id="badgeMachineCount">▼</span>
+    </button>
+    <div id="secMachineRate" class="accordion-content">
+        <h4 style="color:#80deea; margin-top:0;">پر مشین سیٹنگ (ریٹ اور فلو سنسر پلس)</h4>
+        <label class="admin-lbl">مشین آئی ڈی (مثلاً machine_01, machine_02)</label>
+        <input type="text" id="mSetId" placeholder="machine_01">
+
+        <label class="admin-lbl">لوکیشن / نام</label>
+        <input type="text" id="mSetLocation" placeholder="مثلاً گلزار پارک افوما واٹر">
+
+        <label class="admin-lbl">فی لیٹر ریٹ (روپے)</label>
+        <input type="number" id="mSetRate" step="0.1" placeholder="مثلاً 3 یا 7 یا 10">
+
+        <label class="admin-lbl">فلو سنسر پلس فی لیٹر (Pulses Per Liter)</label>
+        <input type="number" id="mSetPulses" step="1" placeholder="مثلاً 415 یا 450">
+
+        <button type="button" id="btnSaveMachineSet" onclick="saveMachineSetting()" style="width:100%; margin-top:12px; padding:11px; background:#0284c7; color:#fff; font-weight:bold; border:none; border-radius:8px; cursor:pointer; font-size:14.5px;">
+            💾 سیٹنگ فائر بیس میں سیو کریں
+        </button>
+
+        <div id="machineSettingsList" style="margin-top:12px;">لوڈ ہو رہا ہے...</div>
+    </div>
+
+    <!-- 3. Shopkeeper Registration & Shopkeepers List -->
+    <button class="accordion-btn" onclick="toggle('secShopkeepers')" style="background: linear-gradient(45deg, #1d4ed8, #1e3a8a); color: white;">
+        <span>🏪 شاپ کیپرز اور نیا شاپ کیپر رجسٹر</span> <span id="badgeShopkeeperCount">▼</span>
+    </button>
+    <div id="secShopkeepers" class="accordion-content">
+        <h4 style="color:#93c5fd; margin-top:0;">➕ نیا شاپ کیپر رجسٹر کریں</h4>
+        <label class="admin-lbl">شاپ کیپر کا پورا نام</label>
+        <input type="text" id="skName" placeholder="شاپ کیپر کا نام لکھیں">
+
+        <label class="admin-lbl">موبائل نمبر</label>
+        <input type="tel" id="skPhone" placeholder="03001234567">
+
+        <label class="admin-lbl">پاسورڈ</label>
+        <input type="text" id="skPassword" placeholder="لاگ ان پاسورڈ">
+
+        <label class="admin-lbl">مشین نمبر / آئی ڈی</label>
+        <input type="text" id="skMachineId" value="machine_01" placeholder="machine_01">
+
+        <label class="admin-lbl">کسٹمر فی لیٹر ریٹ (روپے)</label>
+        <input type="number" id="skCustRate" step="0.1" placeholder="مثلاً 3 یا 7 یا 10">
+
+        <label class="admin-lbl">شاپ کیپر فی لیٹر پرافٹ / کمیشن (روپے)</label>
+        <input type="number" id="skProfitRate" step="0.1" placeholder="مثلاً 1 یا 2">
+
+        <label class="admin-lbl">ابتدائی پانی لیٹر (اختیاری)</label>
+        <input type="number" id="skInitialWater" step="0.5" placeholder="مثلاً 0 یا 4000">
+
+        <button type="button" id="btnRegisterShopkeeper" onclick="registerShopkeeper()" style="width:100%; margin-top:12px; padding:11px; background:#2563eb; color:#fff; font-weight:bold; border:none; border-radius:8px; cursor:pointer; font-size:14.5px;">
+            ✅ شاپ کیپر رجسٹر کریں
+        </button>
+
+        <h4 style="color:#ffd700; margin-top:16px;">📋 رجسٹرڈ شاپ کیپرز لسٹ</h4>
+        <div id="shopkeepersAdminList">لوڈ ہو رہا ہے...</div>
+    </div>
+
+    <!-- 4. Withdraw Requests & Approval (with Gallery Screenshot/Receipt) -->
+    <button class="accordion-btn" onclick="toggle('secWithdraws')" style="background: linear-gradient(45deg, #d97706, #92400e); color: white;">
+        <span>💸 ودڈرا ریکویسٹس اور اپروول</span> <span id="badgeWithdrawCount">▼</span>
+    </button>
+    <div id="secWithdraws" class="accordion-content">
+        <div style="background:#1e293b; border:1px solid #f59e0b; border-radius:8px; padding:10px; margin-bottom:10px;">
+            <div style="font-size:13px; color:#fde68a; font-weight:bold; margin-bottom:6px;">
+                📷 گیلری سے ادائیگی کا اسکرین شاٹ / رسید منتخب کریں (منظور کرتے وقت شاپ کیپر کو شو ہوگی):
+            </div>
+            <input type="file" id="withdrawReceiptFile" accept="image/*" style="color:#fff; background:#0f172a; padding:7px;">
+            <small style="color:#cbd5e1; display:block; margin-top:4px;">نوٹ: پہلے گیلری سے اسکرین شاٹ منتخب کریں، پھر متعلقہ ریکویسٹ پر <b>منظور کریں</b> دبائیں۔</small>
+        </div>
+        <div id="withdrawRequestsList">لوڈ ہو رہا ہے...</div>
+    </div>
+
+    <!-- 5. Add Prize -->
+    <button class="accordion-btn" onclick="toggle('secAdd')"><span>➕ نیا انعام ایڈ کریں</span> <span>▼</span></button>
+    <div id="secAdd" class="accordion-content">
+        <input type="text" id="pName" placeholder="انعام کا نام">
+        <input type="number" id="pLimit" placeholder="کل تعداد">
+        <input type="file" id="pImg" accept="image/*" style="color:white; margin:10px 0; background:transparent; border:none;">
+        <button id="btnSavePrize" onclick="uploadPrize()" style="width:100%; padding:10px; background:gold; font-weight:bold; border:none; border-radius:5px; cursor:pointer; color:#000;">محفوظ کریں</button>
+    </div>
+
+    <!-- 6. Prizes List -->
+    <button class="accordion-btn" onclick="toggle('secPrizes')"><span>🎁 انعامات کی لسٹ</span> <span>▼</span></button>
+    <div id="secPrizes" class="accordion-content"><div id="prizesList">لوڈ ہو رہا ہے...</div></div>
+
+    <!-- 7. Winners List -->
+    <button class="accordion-btn" onclick="toggle('secWinners')" style="background: #FF9800; color: black;">
+        <span>🏆 ونرز (دوبارہ دکھانے کے لیے کلک کریں)</span> <span>▼</span>
+    </button>
+    <div id="secWinners" class="accordion-content"><div id="winnersListContainer">لوڈ ہو رہا ہے...</div></div>
+
+    <!-- 8. Customers List -->
+    <button class="accordion-btn" onclick="toggle('secCustomers')" style="background: #2196F3; color: white;">
+        <span>👥 تمام کسٹمرز کی لسٹ</span> <span>▼</span>
+    </button>
+    <div id="secCustomers" class="accordion-content">
+        <input type="text" id="searchUser" placeholder="🔍 نام یا نمبر سے تلاش کریں..." oninput="filterUsers()">
+        <div id="customersList" style="margin-top:10px;">لوڈ ہو رہا ہے...</div>
+    </div>
+</div>
+
+<script>
+    const firebaseConfig = {
+        apiKey: "AIzaSyBGRG9bq50l7iJScFE4GDJY_YLIiqrl9-s",
+        authDomain: "natural1-pure-life.firebaseapp.com",
+        projectId: "natural1-pure-life",
+        storageBucket: "natural1-pure-life.firebasestorage.app",
+        messagingSenderId: "854703482351",
+        appId: "1:854703482351:web:911cee6fee2d59e34e421a"
+    };
+
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const db = firebase.firestore();
+    const IMGBB_API_KEY = "e08b8ba508ad2bfe6d3c2a783a81b832";
+
+    let allCustomers = [];
+    let customersByKey = {};
+    let pastWinnerPhones = [];
+    let allPrizes = [];
+    let allMachines = [];
+    let allShopkeepers = [];
+    let allWithdraws = [];
+    let allUsageLogs = [];
+
+    let showingWinnerOnLCD = false;
+    let latestWinnerData = null;
+    let regOfferState = { enabled: true, amount: 50 };
+    let isViewingFullImage = false;
+    let activeCustomerId = null;
+    let activeShopkeeperForHistory = null;
+    let activeShopHistoryRows = [];
+    const activePageStack = [];
+    const processedOneTimePhones = new Set();
+
+    function normalizePhoneKey(raw) {
+        let digits = String(raw || "").replace(/\D/g, "");
+        if (digits.startsWith("92") && digits.length >= 12) {
+            digits = "0" + digits.slice(2);
+        }
+        return digits;
+    }
+
+    function escapeJsSingleQuote(str) {
+        return String(str || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    }
+
+    function parseRecordTimestampMs(d) {
+        if (!d) return 0;
+        if (typeof d.registeredAtMs === "number" && d.registeredAtMs > 0) return d.registeredAtMs;
+        if (typeof d.createdAtMs === "number" && d.createdAtMs > 0) return d.createdAtMs;
+        if (typeof d.timestampMs === "number" && d.timestampMs > 0) return d.timestampMs;
+        if (d.createdAt && typeof d.createdAt.toMillis === "function") return d.createdAt.toMillis();
+        if (d.updatedAt && typeof d.updatedAt.toMillis === "function") return d.updatedAt.toMillis();
+        if (Array.isArray(d.history) && d.history.length > 0) {
+            const maxH = Math.max(...d.history.map(h => Number(h && h.timestampMs) || 0));
+            if (maxH > 0) return maxH;
+        }
+        return 0;
+    }
+
+    function setReelPaused(paused) {
+        const track = document.querySelector('.prize-reel-track');
+        if (track) track.classList.toggle('paused', Boolean(paused));
+    }
+
+    function pushSubPageState(pageName) {
+        activePageStack.push(pageName);
+        try { history.pushState({ subpage: pageName }, ""); } catch (e) {}
+    }
+
+    function openFullImageView(imgUrl, titleText, event) {
+        if (event) event.stopPropagation();
+        if (!imgUrl) return;
+        const viewer = document.getElementById('imageViewerPage');
+        const imgEl = document.getElementById('viewerFullImg');
+        const titleEl = document.getElementById('viewerPrizeTitle');
+        if (!viewer || !imgEl) return;
+
+        setReelPaused(true);
+        imgEl.src = imgUrl;
+        if (titleEl) titleEl.innerText = titleText || "تصویر";
+        viewer.classList.add('active');
+
+        if (!isViewingFullImage) {
+            isViewingFullImage = true;
+            try { history.pushState({ fullImageViewer: true }, ""); } catch (e) {}
+        }
+    }
+
+    function closeFullImageView(fromPopState) {
+        const viewer = document.getElementById('imageViewerPage');
+        const imgEl = document.getElementById('viewerFullImg');
+        if (viewer) viewer.classList.remove('active');
+        if (imgEl) imgEl.src = "";
+
+        if (isViewingFullImage) {
+            isViewingFullImage = false;
+            if (!fromPopState && history.state && history.state.fullImageViewer) {
+                try { history.back(); } catch (e) {}
+            }
+        }
+        showingWinnerOnLCD = false;
+        setReelPaused(false);
+        renderPrizeReelOnScreen();
+    }
+
+    function openCustomerDetailPage(custId) {
+        activeCustomerId = custId;
+        document.getElementById('customerDetailPage').classList.add('active');
+        renderCustomerDetailPage();
+        pushSubPageState('customer');
+    }
+
+    function openAddBalancePage() {
+        const cust = allCustomers.find(c => c.id === activeCustomerId);
+        if (!cust) return;
+        document.getElementById('balCustSummary').innerHTML =
+            `<b>${cust.name}</b> (${cust.phone})<br>موجودہ بیلنس: <b style="color:#00e676;">Rs. ${Number(cust.total || 0).toFixed(2)}</b>`;
+        document.getElementById('manualBalAmount').value = "";
+        document.getElementById('manualBalNote').value = "مینول بیلنس ایڈ";
+        document.getElementById('manualBalancePage').classList.add('active');
+        pushSubPageState('balance');
+    }
+
+    function openFullRegistrationPage() {
+        const cust = allCustomers.find(c => c.id === activeCustomerId) || {};
+        document.getElementById('regFullName').value = cust.name || "";
+        document.getElementById('regFullPhone').value = cust.phone || "";
+        document.getElementById('regFullPassword').value = cust.password || "";
+        document.getElementById('regFullPin').value = cust.pin || "";
+        document.getElementById('fullRegistrationPage').classList.add('active');
+        pushSubPageState('registration');
+    }
+
+    function closeSubPage(pageName, fromPopState) {
+        if (pageName === 'usageDetail') {
+            document.getElementById('usageSingleDetailPage').classList.remove('active');
+        } else if (pageName === 'shopHistory') {
+            document.getElementById('shopHistoryPage').classList.remove('active');
+            activeShopkeeperForHistory = null;
+        } else if (pageName === 'registration') {
+            document.getElementById('fullRegistrationPage').classList.remove('active');
+        } else if (pageName === 'balance') {
+            document.getElementById('manualBalancePage').classList.remove('active');
+        } else if (pageName === 'customer') {
+            document.getElementById('customerDetailPage').classList.remove('active');
+            activeCustomerId = null;
+        }
+
+        const idx = activePageStack.lastIndexOf(pageName);
+        if (idx !== -1) activePageStack.splice(idx, 1);
+
+        if (!fromPopState && history.state && history.state.subpage === pageName) {
+            try { history.back(); } catch (e) {}
+        }
+    }
+
+    window.addEventListener("popstate", function () {
+        if (isViewingFullImage) {
+            closeFullImageView(true);
+            return;
+        }
+        const topPage = activePageStack.pop();
+        if (topPage) {
+            closeSubPage(topPage, true);
+        }
+    });
+
+    function renderRegOfferBox() {
+        const statusEl = document.getElementById('regOfferStatusText');
+        const badgeEl = document.getElementById('regOfferBadge');
+        const btn50 = document.getElementById('ldBtn50');
+        const btn100 = document.getElementById('ldBtn100');
+        const toggleBtn = document.getElementById('ldBtnToggleOffer');
+
+        if (statusEl) {
+            statusEl.innerText = regOfferState.enabled
+                ? `🎁 نیا کسٹمر رجسٹر بیلنس (صرف ایک بار): آن (Rs. ${regOfferState.amount})`
+                : `⛔ نیا کسٹمر رجسٹر بیلنس: ختم / آف`;
+        }
+        if (badgeEl) {
+            badgeEl.innerText = regOfferState.enabled ? "فعال" : "ختم";
+            badgeEl.style.color = regOfferState.enabled ? "#ffd700" : "#ff8a80";
+        }
+        if (btn50) btn50.classList.toggle('active', Number(regOfferState.amount) === 50);
+        if (btn100) btn100.classList.toggle('active', Number(regOfferState.amount) === 100);
+        if (toggleBtn) {
+            if (regOfferState.enabled) {
+                toggleBtn.className = "btn-offer-stop";
+                toggleBtn.innerText = "آفر ختم کریں";
+            } else {
+                toggleBtn.className = "btn-offer-start";
+                toggleBtn.innerText = "آفر آن کریں";
+            }
+        }
+    }
+
+    db.collection("app_settings").doc("registration_offer").onSnapshot(snap => {
+        if (snap.exists) {
+            const d = snap.data() || {};
+            regOfferState.enabled = d.enabled !== false;
+            regOfferState.amount = Number(d.amount) === 100 ? 100 : 50;
+        }
+        renderRegOfferBox();
+        filterUsers();
+    });
+
+    function setRegOfferAmount(amt) {
+        const cleanAmt = Number(amt) === 100 ? 100 : 50;
+        regOfferState.amount = cleanAmt;
+        renderRegOfferBox();
+        db.collection("app_settings").doc("registration_offer").set({
+            enabled: regOfferState.enabled,
+            amount: cleanAmt
+        }, { merge: true });
+    }
+
+    function toggleRegOffer() {
+        regOfferState.enabled = !regOfferState.enabled;
+        renderRegOfferBox();
+        db.collection("app_settings").doc("registration_offer").set({
+            enabled: regOfferState.enabled,
+            amount: Number(regOfferState.amount) === 100 ? 100 : 50
+        }, { merge: true });
+    }
+
+    async function creditOneTimeWelcomeBalanceIfNeverClaimed(docId, data) {
+        if (!docId || !data) return;
+        if (processedOneTimePhones.has(docId)) return;
+
+        const alreadyClaimed = Boolean(data.welcomeBonusClaimed) || Number(data.welcomeBonusGiven || 0) > 0;
+        if (alreadyClaimed) {
+            processedOneTimePhones.add(docId);
+            return;
+        }
+
+        processedOneTimePhones.add(docId);
+
+        if (!regOfferState.enabled) {
+            try {
+                await db.collection("customers").doc(docId).set({
+                    welcomeBonusGiven: 0,
+                    welcomeBonusClaimed: true
+                }, { merge: true });
+            } catch (e) {}
+            return;
+        }
+
+        const curBal = parseFloat(data.balance || 0);
+        if (curBal > 0) {
+            try {
+                await db.collection("customers").doc(docId).set({
+                    welcomeBonusGiven: curBal,
+                    welcomeBonusClaimed: true
+                }, { merge: true });
+            } catch (e) {}
+            return;
+        }
+
+        const bonusAmt = Number(regOfferState.amount) === 100 ? 100 : 50;
+        const nowMs = Date.now();
+        try {
+            await db.collection("customers").doc(docId).set({
+                balance: bonusAmt,
+                welcomeBonusGiven: bonusAmt,
+                welcomeBonusClaimed: true,
+                history: firebase.firestore.FieldValue.arrayUnion({
+                    type: "credit",
+                    amount: bonusAmt,
+                    note: "One-Time Welcome Balance",
+                    tid: "FREE-WELCOME-ONCE",
+                    timestampMs: nowMs
+                })
+            }, { merge: true });
+        } catch (e) {
+            processedOneTimePhones.delete(docId);
+        }
+    }
+
+    function refreshDrawCounts() {
+        const totalEl = document.getElementById('totalDrawCustomersCount');
+        if (totalEl) totalEl.innerText = String(allCustomers.length);
+    }
+
+    function renderPrizeReelOnScreen() {
+        const lcd = document.getElementById('lcdDisplay');
+        if (!lcd) return;
+
+        if (showingWinnerOnLCD && latestWinnerData) {
+            const safeImg = escapeJsSingleQuote(latestWinnerData.prize_image || "");
+            const safePrize = escapeJsSingleQuote(latestWinnerData.prize_name || "انعام");
+            const winnerName = latestWinnerData.winner_name || "خوش نصیب";
+            const winnerPhone = latestWinnerData.winner_phone || "موجود نہیں";
+            const imgHtml = latestWinnerData.prize_image
+                ? `<img src="${latestWinnerData.prize_image}" class="lcd-img" alt="Prize" onclick="openFullImageView('${safeImg}', '${safePrize}', event)">`
+                : "";
+            lcd.innerHTML = `
+                <div class="lcd-content">
+                    ${imgHtml}
+                    <div class="lcd-text">
+                        <b>${winnerName}</b>
+                        <div class="lcd-phone">📞 ${winnerPhone}</div>
+                        <div class="lcd-congrats">مبارک ہو آپ کا انعام نکلا ہے 🎉</div>
+                        <div class="lcd-prize-line">انعام: ${latestWinnerData.prize_name || "انعام"}</div>
+                        <button class="btn-reel-resume" onclick="resumePrizeReel()">▶ انعامات کی ریل چلائیں</button>
+                    </div>
+                </div>`;
+            return;
+        }
+
+        const prizesWithImages = allPrizes.filter(p => p.image);
+        if (prizesWithImages.length === 0) {
+            lcd.innerHTML = `<div style="color: #ffd700; font-weight:bold;">انعامات کی معلومات یہاں لائیو شو ہوں گی</div>`;
+            return;
+        }
+
+        const buildItemHtml = (p) => {
+            const safeImg = escapeJsSingleQuote(p.image || "");
+            const safeName = escapeJsSingleQuote(p.name || "انعام");
+            return `
+                <div class="reel-prize-item" onclick="openFullImageView('${safeImg}', '${safeName}', event)">
+                    <img src="${p.image}" class="reel-prize-img" alt="${p.name || 'Prize'}">
+                    <div class="reel-prize-name">${p.name || 'انعام'}</div>
+                </div>
+            `;
+        };
+
+        const baseItems = prizesWithImages.map(buildItemHtml).join("");
+        const repeatCount = Math.max(2, Math.ceil(6 / prizesWithImages.length));
+        const oneCycleGroup = `<div class="prize-reel-group">${baseItems.repeat(repeatCount)}</div>`;
+        const pausedClass = isViewingFullImage ? " paused" : "";
+
+        lcd.innerHTML = `
+            <div class="prize-reel-wrapper">
+                <div class="prize-reel-track${pausedClass}">
+                    ${oneCycleGroup}${oneCycleGroup}
+                </div>
+            </div>
+        `;
+    }
+
+    function resumePrizeReel() {
+        showingWinnerOnLCD = false;
+        renderPrizeReelOnScreen();
+    }
+
+    function updateLCD(name, phone, prize, img) {
+        latestWinnerData = { winner_name: name, winner_phone: phone, prize_name: prize, prize_image: img };
+        showingWinnerOnLCD = true;
+        renderPrizeReelOnScreen();
+    }
+
+    db.collection("lucky_draw_results").orderBy("timestamp", "desc").limit(1).onSnapshot(snap => {
+        if (!snap.empty) {
+            const w = snap.docs[0].data();
+            latestWinnerData = w;
+            if (showingWinnerOnLCD) renderPrizeReelOnScreen();
+        }
+    });
+
+    db.collection("customers").onSnapshot(snap => {
+        const loaded = [];
+        const mapObj = {};
+        snap.forEach(doc => {
+            const d = doc.data() || {};
+            const phone = normalizePhoneKey(d.phone || doc.id || "");
+            const bal = parseFloat(d.balance ?? d.total ?? d.total_amount ?? 0);
+            creditOneTimeWelcomeBalanceIfNeverClaimed(doc.id, d);
+
+            const hasFreeBalance = Boolean(d.welcomeBonusClaimed) || Number(d.welcomeBonusGiven || 0) > 0;
+            const item = {
+                id: doc.id,
+                name: d.name || "کسٹمر",
+                phone: phone,
+                total: isFinite(bal) ? bal : 0,
+                packs: d.packs || d.qty || 0,
+                salesmanName: d.salesmanName || "Customer App",
+                shopkeeperName: d.shopkeeperName || d.shopkeeper || "عثمان",
+                shopkeeperPhone: d.shopkeeperPhone || "03258833319",
+                machineNo: d.machineNo || d.machine || "machine_01",
+                ratePerLiter: parseFloat(d.ratePerLiter || d.rate || 3) || 3,
+                password: d.password || "",
+                pin: d.pin || "",
+                hasFreeBalance: hasFreeBalance,
+                history: Array.isArray(d.history) ? d.history : [],
+                sortMs: parseRecordTimestampMs(d),
+                date: d.date || "",
+                time: d.time || ""
+            };
+            loaded.push(item);
+            mapObj[doc.id] = item;
+            if (phone) mapObj[phone] = item;
+        });
+
+        loaded.sort((a, b) => (b.sortMs || 0) - (a.sortMs || 0));
+        allCustomers = loaded;
+        customersByKey = mapObj;
+        refreshDrawCounts();
+        filterUsers();
+        if (activeCustomerId) renderCustomerDetailPage();
+    });
+
+    function deleteCustomerFromFirebase(event, custId, custName) {
+        if (event) event.stopPropagation();
+        if (!custId) return;
+        if (confirm(`کیا آپ واقعی کسٹمر "${custName}" کو فائر بیس سے ڈیلیٹ کرنا چاہتے ہیں؟`)) {
+            db.collection("customers").doc(custId).delete()
+                .then(() => {
+                    if (activeCustomerId === custId) {
+                        closeSubPage('customer');
+                    }
+                })
+                .catch(err => alert("ڈیلیٹ کرنے میں خرابی: " + err.message));
+        }
+    }
+
+    function renderCustomers(data) {
+        let h = "";
+        data.forEach((d, idx) => {
+            const safeName = escapeJsSingleQuote(d.name || "کسٹمر");
+            const safeId = escapeJsSingleQuote(d.id || "");
+            const freeBadgeHtml = d.hasFreeBalance
+                ? `<span class="free-badge is-free">🎁 فری بیلنس</span>`
+                : `<span class="free-badge no-free">⛔ بغیر فری (آفر ختم)</span>`;
+            const topTag = idx === 0 ? `<span class="alert-pill">نیا / اوپر</span>` : "";
+
+            h += `<div class="user-card" onclick="openCustomerDetailPage('${safeId}')">
+                <div class="user-card-top">
+                    <div>${topTag}${freeBadgeHtml}</div>
+                    <button type="button" class="btn-delete" onclick="deleteCustomerFromFirebase(event, '${safeId}', '${safeName}')">🗑 ڈلیٹ</button>
+                </div>
+                <div class="user-card-body">
+                    <div style="text-align:right;">
+                        <span class="tag">${d.salesmanName || 'Customer App'}</span><br>
+                        <b>${d.name}</b> (${d.phone})<br>
+                        ${(d.date || d.time) ? `<small>📅 ${d.date || ''} | ⏰ ${d.time || ''}</small>` : ""}
+                    </div>
+                    <div style="text-align:left;">
+                        <b style="color:#009688;">Rs. ${Number(d.total || 0).toFixed(2)}</b><br>
+                        <small>📦 پیٹ: ${d.packs || 0}</small>
+                    </div>
+                </div>
+            </div>`;
+        });
+        document.getElementById('customersList').innerHTML = h || "کوئی کسٹمر نہیں";
+    }
+
+    function formatDateTimeFromMs(ms) {
+        if (!ms) return { dateStr: "", timeStr: "" };
+        const dt = new Date(Number(ms));
+        if (isNaN(dt.getTime())) return { dateStr: "", timeStr: "" };
+        return {
+            dateStr: dt.toLocaleDateString('en-GB'),
+            timeStr: dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+        };
+    }
+
+    function renderCustomerDetailPage() {
+        const cust = allCustomers.find(c => c.id === activeCustomerId);
+        if (!cust) return;
+
+        document.getElementById('detailCustHeaderTitle').innerText = `${cust.name} (${cust.phone})`;
+
+        const rate = parseFloat(cust.ratePerLiter || 3) || 3;
+        const remainingAmount = Math.max(0, Number(cust.total || 0));
+
+        let usedLiters = 0;
+        let usedAmount = 0;
+        const entries = cust.history.map((item, idx) => ({ item, idx }));
+
+        entries.forEach(({ item }) => {
+            if (!item) return;
+            const amt = Math.abs(parseFloat(item.amount || 0) || 0);
+            const isDebit = (item.type === "debit" || item.type === "water" || item.type === "usage" || parseFloat(item.amount || 0) < 0 || Boolean(item.liters)) && item.type !== "credit";
+            if (isDebit) {
+                usedAmount += amt;
+                const lit = parseFloat(item.liters || 0) || (amt / rate);
+                usedLiters += lit;
+            }
+        });
+
+        const totalAmount = remainingAmount + usedAmount;
+        const totalLiters = rate > 0 ? totalAmount / rate : 0;
+        const remainingLiters = rate > 0 ? remainingAmount / rate : 0;
+
+        document.getElementById('boxTotalLiters').innerText = `L ${totalLiters.toFixed(2)}`;
+        document.getElementById('boxTotalAmount').innerText = `Rs. ${totalAmount.toFixed(2)}`;
+        document.getElementById('boxRemainingLiters').innerText = `L ${remainingLiters.toFixed(2)}`;
+        document.getElementById('boxRemainingAmount').innerText = `Rs. ${remainingAmount.toFixed(2)}`;
+
+        const listEl = document.getElementById('customerWaterBillingList');
+        if (!entries.length) {
+            listEl.innerHTML = `<div style="color:#aaa; padding:10px;">کوئی پانی یا بلنگ ریکارڈ موجود نہیں</div>`;
+            return;
+        }
+
+        const orderedLatestFirst = [...entries].sort((a, b) => {
+            const tA = Number(a.item && a.item.timestampMs) || 0;
+            const tB = Number(b.item && b.item.timestampMs) || 0;
+            if (tB !== tA) return tB - tA;
+            return b.idx - a.idx;
+        });
+
+        let html = "";
+        orderedLatestFirst.forEach(({ item, idx }, pos) => {
+            const dt = formatDateTimeFromMs(item.timestampMs);
+            const dateText = item.date || dt.dateStr || new Date().toLocaleDateString('en-GB');
+            const timeText = item.time || dt.timeStr || "—";
+            const shopName = item.shopkeeperName || cust.shopkeeperName || "عثمان";
+            const shopPhone = item.shopkeeperPhone || cust.shopkeeperPhone || "03258833319";
+            const machineNo = item.machineNo || item.machineId || cust.machineNo || "machine_01";
+            const pulsesText = item.pulses ? ` (${item.pulses} پلس)` : "";
+            const rawAmt = Math.abs(parseFloat(item.amount || 0) || 0);
+            const isWaterDebit = (item.type === "debit" || item.type === "water" || item.type === "usage" || parseFloat(item.amount || 0) < 0 || Boolean(item.liters)) && item.type !== "credit";
+            const litersTaken = isWaterDebit
+                ? (parseFloat(item.liters || 0) || (rate > 0 ? rawAmt / rate : 0))
+                : 0;
+
+            const headlineText = isWaterDebit
+                ? `💧 Liter ${litersTaken.toFixed(2)}${pulsesText} — Rs. ${rawAmt.toFixed(2)}`
+                : `💰 بیلنس جمع: Rs. ${rawAmt.toFixed(2)} (${item.note || "بیلنس"})`;
+
+            const pillText = isWaterDebit
+                ? `اتنی رقم Rs. ${rawAmt.toFixed(2)} میں اتنے لیٹر ${litersTaken.toFixed(2)} L پانی لیا گیا / نکالا گیا`
+                : `${item.note || "بیلنس شامل کیا گیا"}: Rs. ${rawAmt.toFixed(2)}`;
+
+            const alertBadge = pos === 0 ? `<span class="alert-pill">الرت / نیا</span>` : "";
+            const latestClass = pos === 0 ? " latest-strip" : "";
+
+            html += `<div class="highlighted-water-item${latestClass}">
+                <div class="water-item-top">
+                    <div>${alertBadge}<b>${headlineText}</b></div>
+                    <button type="button" class="btn-delete" onclick="deleteHistoryItem(${idx})">🗑 ڈلیٹ</button>
+                </div>
+                <div class="water-summary-pill">${pillText}</div>
+                <div class="water-meta-grid" style="margin-top:6px;">
+                    <div><b>کسٹمر:</b> ${cust.name} | <b>موبائل:</b> ${cust.phone}</div>
+                    <div><b>شاپ کیپر:</b> ${shopName} | <b>شاپ کیپر نمبر:</b> ${shopPhone}</div>
+                    <div><b>مشین نمبر:</b> ${machineNo}</div>
+                    <div><b>تاریخ:</b> ${dateText} | <b>ٹائم:</b> ${timeText}</div>
+                </div>
+            </div>`;
+        });
+        listEl.innerHTML = html;
+    }
+
+    function deleteHistoryItem(historyIndex) {
+        const cust = allCustomers.find(c => c.id === activeCustomerId);
+        if (!cust) return;
+        if (!confirm("کیا آپ اس بلنگ / ہسٹری ریکارڈ کو فائر بیس سے ڈیلیٹ کرنا چاہتے ہیں؟")) return;
+
+        const updatedHistory = cust.history.filter((_, i) => i !== historyIndex);
+        db.collection("customers").doc(cust.id).update({
+            history: updatedHistory
+        }).catch(err => alert("خرابی: " + err.message));
+    }
+
+    async function saveManualBalance() {
+        const cust = allCustomers.find(c => c.id === activeCustomerId);
+        if (!cust) return;
+        const addAmt = parseFloat(document.getElementById('manualBalAmount').value);
+        const note = (document.getElementById('manualBalNote').value || "مینول بیلنس ایڈ").trim();
+        if (!isFinite(addAmt) || addAmt <= 0) return alert("درست رقم درج کریں");
+
+        const newBal = Number(cust.total || 0) + addAmt;
+        const nowMs = Date.now();
+        try {
+            await db.collection("customers").doc(cust.id).set({
+                balance: newBal,
+                updatedAtMs: nowMs,
+                history: firebase.firestore.FieldValue.arrayUnion({
+                    type: "credit",
+                    amount: addAmt,
+                    note: note,
+                    tid: "MANUAL-" + nowMs,
+                    timestampMs: nowMs
+                })
+            }, { merge: true });
+            alert("✅ مینول بیلنس محفوظ ہو گیا!");
+            closeSubPage('balance');
+        } catch (err) {
+            alert("خرابی: " + err.message);
+        }
+    }
+
+    async function saveCompleteCustomerRegistration() {
+        const name = document.getElementById('regFullName').value.trim();
+        const phone = normalizePhoneKey(document.getElementById('regFullPhone').value.trim());
+        const password = document.getElementById('regFullPassword').value.trim();
+        const pin = document.getElementById('regFullPin').value.trim();
+
+        if (!name || !phone) return alert("کسٹمر کا نام اور موبائل نمبر لازمی ہے");
+        if (!password || !pin) return alert("پاسورڈ اور پن (PIN) بھی درج کریں");
+
+        const docId = phone || activeCustomerId || ("cust_" + Date.now());
+        const nowMs = Date.now();
+        try {
+            await db.collection("customers").doc(docId).set({
+                name: name,
+                phone: phone,
+                password: password,
+                pin: pin,
+                registeredAtMs: nowMs,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+            activeCustomerId = docId;
+            alert("✅ کسٹمر رجسٹریشن مکمل محفوظ ہو گئی!");
+            closeSubPage('registration');
+        } catch (err) {
+            alert("خرابی: " + err.message);
+        }
+    }
+
+    /* ================= MACHINE RATE & FLOW SENSOR SETTINGS ================= */
+    db.collection("machine_settings").onSnapshot(snap => {
+        const list = [];
+        snap.forEach(doc => {
+            list.push({ id: doc.id, ...(doc.data() || {}) });
+        });
+        allMachines = list;
+        renderMachineSettings();
+    });
+
+    function renderMachineSettings() {
+        const badge = document.getElementById('badgeMachineCount');
+        if (badge) badge.innerText = `(${allMachines.length}) ▼`;
+
+        const container = document.getElementById('machineSettingsList');
+        if (!container) return;
+
+        if (!allMachines.length) {
+            container.innerHTML = `<div style="color:#ccc; font-size:13px;">ابھی کوئی مشین سیٹنگ محفوظ نہیں ہے۔</div>`;
+            return;
+        }
+
+        let html = "";
+        allMachines.forEach(m => {
+            const mId = m.machineId || m.id;
+            const loc = m.location || m.name || "—";
+            const rate = parseFloat(m.ratePerLiter ?? m.rate ?? 3) || 3;
+            const pulses = parseInt(m.pulsesPerLiter ?? m.pulses ?? 415, 10) || 415;
+            const sId = escapeJsSingleQuote(m.id);
+            const sMid = escapeJsSingleQuote(mId);
+            const sLoc = escapeJsSingleQuote(loc);
+
+            html += `<div class="admin-card" style="border-right-color:#0284c7;">
+                <div><b>مشین آئی ڈی:</b> ${mId}</div>
+                <div><b>لوکیشن / نام:</b> ${loc}</div>
+                <div><b>فی لیٹر ریٹ:</b> <b style="color:#0369a1;">Rs. ${rate}</b> | <b>فلو پلس:</b> <b>${pulses}</b> / لیٹر</div>
+                <div class="admin-card-actions">
+                    <button type="button" class="btn-edit" onclick="editMachineSetting('${sId}', '${sMid}', '${sLoc}', ${rate}, ${pulses})">✏️ ایڈٹ</button>
+                    <button type="button" class="btn-delete" onclick="deleteMachineSetting('${sId}')">🗑 ڈلیٹ</button>
+                </div>
+            </div>`;
+        });
+        container.innerHTML = html;
+    }
+
+    function editMachineSetting(docId, mId, loc, rate, pulses) {
+        document.getElementById('mSetId').value = mId;
+        document.getElementById('mSetLocation').value = loc === "—" ? "" : loc;
+        document.getElementById('mSetRate').value = rate;
+        document.getElementById('mSetPulses').value = pulses;
+        document.getElementById('mSetId').focus();
+    }
+
+    async function saveMachineSetting() {
+        const rawMid = document.getElementById('mSetId').value.trim();
+        const loc = document.getElementById('mSetLocation').value.trim();
+        const rate = parseFloat(document.getElementById('mSetRate').value);
+        const pulses = parseInt(document.getElementById('mSetPulses').value, 10);
+        const btn = document.getElementById('btnSaveMachineSet');
+
+        if (!rawMid) return alert("مشین آئی ڈی (مثلاً machine_01) لکھیں!");
+        if (!isFinite(rate) || rate <= 0) return alert("درست فی لیٹر ریٹ لکھیں!");
+        if (!isFinite(pulses) || pulses <= 0) return alert("درست فلو سنسر پلس لکھیں!");
+
+        btn.disabled = true;
+        btn.innerText = "محفوظ ہو رہا ہے...";
+        try {
+            const docKey = rawMid.toLowerCase().replace(/\s+/g, "_");
+            await db.collection("machine_settings").doc(docKey).set({
+                machineId: rawMid,
+                location: loc,
+                ratePerLiter: rate,
+                pulsesPerLiter: pulses,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+
+            // متعلقہ شاپ کیپر کا کسٹمر ریٹ بھی اپڈیٹ کریں
+            const matchingShops = allShopkeepers.filter(s => String(s.machineId || "").trim().toLowerCase() === rawMid.toLowerCase());
+            for (const sk of matchingShops) {
+                await db.collection("shopkeepers").doc(sk.id).set({
+                    customerRatePerLiter: rate
+                }, { merge: true });
+            }
+
+            document.getElementById('mSetId').value = "";
+            document.getElementById('mSetLocation').value = "";
+            document.getElementById('mSetRate').value = "";
+            document.getElementById('mSetPulses').value = "";
+            alert("✅ مشین سیٹنگ محفوظ ہو گئی!");
+        } catch (err) {
+            alert("خرابی: " + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "💾 سیٹنگ فائر بیس میں سیو کریں";
+        }
+    }
+
+    function deleteMachineSetting(docId) {
+        if (!confirm("کیا آپ اس مشین سیٹنگ کو ڈیلیٹ کرنا چاہتے ہیں؟")) return;
+        db.collection("machine_settings").doc(docId).delete().catch(err => alert("خرابی: " + err.message));
+    }
+
+    /* ================= SHOPKEEPERS, WITHDRAW REQUESTS & HISTORY ================= */
+    db.collection("shopkeepers").onSnapshot(snap => {
+        const list = [];
+        snap.forEach(doc => {
+            list.push({ id: doc.id, ...(doc.data() || {}) });
+        });
+        allShopkeepers = list;
+        renderShopkeepersAdminList();
+    });
+
+    db.collection("withdraw_requests").onSnapshot(snap => {
+        const list = [];
+        snap.forEach(doc => {
+            list.push({ id: doc.id, ...(doc.data() || {}) });
+        });
+        list.sort((a, b) => {
+            const tA = a.timestampMs || (a.timestamp && a.timestamp.toMillis ? a.timestamp.toMillis() : 0) || 0;
+            const tB = b.timestampMs || (b.timestamp && b.timestamp.toMillis ? b.timestamp.toMillis() : 0) || 0;
+            return tB - tA;
+        });
+        allWithdraws = list;
+        renderWithdrawRequestsList();
+        renderShopkeepersAdminList();
+    });
+
+    db.collection("usageHistory").onSnapshot(snap => {
+        const list = [];
+        snap.forEach(doc => {
+            list.push({ id: doc.id, ...(doc.data() || {}) });
+        });
+        allUsageLogs = list;
+        renderShopkeepersAdminList();
+        if (activeShopkeeperForHistory) {
+            openShopkeeperHistoryPage(activeShopkeeperForHistory, true);
+        }
+    });
+
+    async function registerShopkeeper() {
+        const name = document.getElementById('skName').value.trim();
+        const phone = normalizePhoneKey(document.getElementById('skPhone').value.trim());
+        const password = document.getElementById('skPassword').value.trim();
+        const machineId = document.getElementById('skMachineId').value.trim() || "machine_01";
+        const custRate = parseFloat(document.getElementById('skCustRate').value) || 3;
+        const profitRate = parseFloat(document.getElementById('skProfitRate').value) || 1;
+        const initWater = parseFloat(document.getElementById('skInitialWater').value) || 0;
+        const btn = document.getElementById('btnRegisterShopkeeper');
+
+        if (!name || !phone || !password) {
+            return alert("شاپ کیپر کا نام، موبائل نمبر اور پاسورڈ لازمی لکھیں!");
+        }
+
+        btn.disabled = true;
+        btn.innerText = "رجسٹر ہو رہا ہے...";
+        try {
+            const docId = phone;
+            const nowMs = Date.now();
+            const nowStr = new Date(nowMs).toLocaleString('en-PK', { timeZone: 'Asia/Karachi' });
+
+            await db.collection("shopkeepers").doc(docId).set({
+                name: name,
+                phone: phone,
+                password: password,
+                machineId: machineId,
+                customerRatePerLiter: custRate,
+                profitPerLiter: profitRate,
+                totalWaterAdded: initWater,
+                appBatchWaterTotal: initWater,
+                registeredAtMs: nowMs,
+                dateTime: nowStr,
+                updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }, { merge: true });
+
+            document.getElementById('skName').value = "";
+            document.getElementById('skPhone').value = "";
+            document.getElementById('skPassword').value = "";
+            document.getElementById('skCustRate').value = "";
+            document.getElementById('skProfitRate').value = "";
+            document.getElementById('skInitialWater').value = "";
+            alert("✅ نیا شاپ کیپر کامیابی سے رجسٹر ہو گیا!");
+        } catch (err) {
+            alert("خرابی: " + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "✅ شاپ کیپر رجسٹر کریں";
+        }
+    }
+
+    function getShopkeeperUsageRows(sk) {
+        const targetM = String(sk.machineId || "").trim().toLowerCase();
+        const custRate = parseFloat(sk.customerRatePerLiter) || 3;
+        const rows = [];
+
+        allUsageLogs.forEach((u, idx) => {
+            if (String(u.machineId || "").trim().toLowerCase() === targetM) {
+                const ph = normalizePhoneKey(u.phone || "");
+                const c = customersByKey[ph] || customersByKey[u.phone] || {};
+                const lit = parseFloat(u.liters) || 0;
+                const amt = parseFloat(u.amount) > 0 ? parseFloat(u.amount) : (lit * custRate);
+                const ms = Number(u.timestampMs) || (u.timestamp && u.timestamp.toMillis ? u.timestamp.toMillis() : 0) || 0;
+                const dtObj = formatDateTimeFromMs(ms);
+
+                rows.push({
+                    docId: u.id,
+                    customerName: c.name || u.name || "کسٹمر",
+                    customerPhone: u.phone || ph || "—",
+                    liters: lit,
+                    amount: amt,
+                    dateStr: u.date || dtObj.dateStr || "—",
+                    timeStr: u.time || dtObj.timeStr || u.dateTime || "—",
+                    machineId: u.machineId || sk.machineId || "machine_01",
+                    shopkeeperName: sk.name || "شاپ کیپر",
+                    shopkeeperPhone: sk.phone || "—",
+                    sortMs: ms,
+                    idx: idx
+                });
+            }
+        });
+
+        rows.sort((a, b) => (b.sortMs || 0) - (a.sortMs || 0) || (b.idx - a.idx));
+        return rows;
+    }
+
+    function renderShopkeepersAdminList() {
+        const badge = document.getElementById('badgeShopkeeperCount');
+        if (badge) badge.innerText = `(${allShopkeepers.length}) ▼`;
+
+        const container = document.getElementById('shopkeepersAdminList');
+        if (!container) return;
+
+        if (!allShopkeepers.length) {
+            container.innerHTML = `<div style="color:#ccc; font-size:13px;">ابھی کوئی شاپ کیپر رجسٹر نہیں ہے۔</div>`;
+            return;
+        }
+
+        let html = "";
+        allShopkeepers.forEach(sk => {
+            const custRate = parseFloat(sk.customerRatePerLiter) || 3;
+            const profitRate = parseFloat(sk.profitPerLiter) || 0;
+            const rows = getShopkeeperUsageRows(sk);
+            const totalSoldLiters = rows.reduce((sum, r) => sum + r.liters, 0);
+            const totalProfit = totalSoldLiters * profitRate;
+
+            const skWithdraws = allWithdraws.filter(w =>
+                w.shopkeeperId === sk.id || normalizePhoneKey(w.phone) === normalizePhoneKey(sk.phone)
+            );
+            const deducted = skWithdraws
+                .filter(w => w.status !== "rejected")
+                .reduce((sum, w) => sum + (parseFloat(w.amount) || 0), 0);
+            const availProfit = Math.max(0, totalProfit - deducted);
+            const pendingCount = skWithdraws.filter(w => w.status === "pending").length;
+
+            const sId = escapeJsSingleQuote(sk.id);
+            const sName = escapeJsSingleQuote(sk.name || "شاپ کیپر");
+
+            html += `<div class="admin-card" style="border-right-color:#2563eb;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <b style="font-size:15px;">👤 ${sk.name || "شاپ کیپر"}</b>
+                    <span class="status-pill ${pendingCount > 0 ? 'status-pending' : 'status-approved'}">
+                        ودڈرا پینڈنگ: ${pendingCount}
+                    </span>
+                </div>
+                <div style="font-size:13px; margin-top:4px;">📱 موبائل: <b>${sk.phone || "—"}</b> | 🔑 پاسورڈ: <b>${sk.password || "—"}</b></div>
+                <div style="font-size:13px; margin-top:3px;">⚙️ مشین: <b>${sk.machineId || "—"}</b> | کسٹمر ریٹ: <b>Rs. ${custRate}/L</b> | پرافٹ ریٹ: <b>Rs. ${profitRate}/L</b></div>
+                <div style="font-size:13px; margin-top:3px; color:#047857; font-weight:bold;">
+                    💧 کل سیل: ${totalSoldLiters.toFixed(2)} L | 💰 بقایا پرافٹ: Rs. ${availProfit.toFixed(0)}
+                </div>
+                <div class="admin-card-actions">
+                    <button type="button" class="btn-detail" onclick="openShopkeeperHistoryPage('${sId}')">📜 کسٹمر ہسٹری (${rows.length})</button>
+                    <button type="button" class="btn-delete" onclick="deleteShopkeeper('${sId}', '${sName}')">🗑 ڈلیٹ</button>
+                </div>
+            </div>`;
+        });
+        container.innerHTML = html;
+    }
+
+    function deleteShopkeeper(skId, skName) {
+        if (!confirm(`کیا آپ واقعی شاپ کیپر "${skName}" کو ڈیلیٹ کرنا چاہتے ہیں؟`)) return;
+        db.collection("shopkeepers").doc(skId).delete().catch(err => alert("خرابی: " + err.message));
+    }
+
+    function openShopkeeperHistoryPage(skId, isRefresh) {
+        const sk = allShopkeepers.find(s => s.id === skId);
+        if (!sk) return;
+        activeShopkeeperForHistory = skId;
+        const rows = getShopkeeperUsageRows(sk);
+        activeShopHistoryRows = rows;
+
+        document.getElementById('shopHistoryHeader').innerText = `${sk.name} (${sk.machineId || ""}) - ہسٹری`;
+        document.getElementById('shopHistoryInfoBar').innerHTML =
+            `<b>شاپ کیپر:</b> ${sk.name} | <b>فون:</b> ${sk.phone} | <b>کل ریکارڈز:</b> ${rows.length}`;
+
+        const listEl = document.getElementById('shopHistoryCardsList');
+        if (!rows.length) {
+            listEl.innerHTML = `<div style="color:#ccc; padding:12px;">اس شاپ کیپر کی مشین پر ابھی کوئی کسٹمر ریکارڈ موجود نہیں ہے۔</div>`;
+        } else {
+            let html = "";
+            rows.forEach((r, idx) => {
+                const sDocId = escapeJsSingleQuote(r.docId || "");
+                html += `<div class="admin-card" style="border-right-color:#059669;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <b>👤 ${r.customerName} (${r.customerPhone})</b>
+                        <small style="color:#0369a1; font-weight:bold;">📅 ${r.dateStr}</small>
+                    </div>
+                    <div style="font-size:13px; margin-top:4px; font-weight:bold; color:#047857;">
+                        💧 پانی لیا: ${r.liters.toFixed(3)} L | 💰 رقم: Rs. ${r.amount.toFixed(0)}
+                    </div>
+                    <div style="font-size:12px; color:#475569; margin-top:2px;">
+                        🕒 وقت: ${r.timeStr} | ⚙️ مشین: ${r.machineId}
+                    </div>
+                    <div class="admin-card-actions">
+                        <button type="button" class="btn-detail" onclick="openSingleUsageDetail(${idx})">📄 تفصیل</button>
+                        ${r.docId ? `<button type="button" class="btn-delete" onclick="deleteUsageLog('${sDocId}')">🗑 ڈلیٹ</button>` : ""}
+                    </div>
+                </div>`;
+            });
+            listEl.innerHTML = html;
+        }
+
+        if (!isRefresh) {
+            document.getElementById('shopHistoryPage').classList.add('active');
+            pushSubPageState('shopHistory');
+        }
+    }
+
+    function openSingleUsageDetail(rowIndex) {
+        const r = activeShopHistoryRows[rowIndex];
+        if (!r) return;
+        document.getElementById('usageSingleDetailBody').innerHTML = `
+            <div class="detail-kv-row"><b>کسٹمر نام:</b><span>${r.customerName}</span></div>
+            <div class="detail-kv-row"><b>کسٹمر موبائل نمبر:</b><span>${r.customerPhone}</span></div>
+            <div class="detail-kv-row"><b>لیا گیا پانی:</b><span>L ${r.liters.toFixed(3)}</span></div>
+            <div class="detail-kv-row"><b>بنی رقم:</b><span>Rs. ${r.amount.toFixed(0)}</span></div>
+            <div class="detail-kv-row"><b>تاریخ:</b><span>${r.dateStr}</span></div>
+            <div class="detail-kv-row"><b>ٹائم / وقت:</b><span>${r.timeStr}</span></div>
+            <div class="detail-kv-row"><b>دکان / مشین نمبر:</b><span>${r.machineId}</span></div>
+            <div class="detail-kv-row"><b>شاپ کیپر نام:</b><span>${r.shopkeeperName}</span></div>
+            <div class="detail-kv-row"><b>شاپ کیپر موبائل نمبر:</b><span>${r.shopkeeperPhone}</span></div>
+        `;
+        document.getElementById('usageSingleDetailPage').classList.add('active');
+        pushSubPageState('usageDetail');
+    }
+
+    function deleteUsageLog(docId) {
+        if (!docId || !confirm("کیا آپ اس یوزج ریکارڈ کو ڈیلیٹ کرنا چاہتے ہیں؟")) return;
+        db.collection("usageHistory").doc(docId).delete().catch(err => alert("خرابی: " + err.message));
+    }
+
+    async function uploadFileToImgBB(file) {
+        const base64 = await new Promise((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onload = ev => {
+                const img = new Image();
+                img.onload = () => {
+                    const maxDim = 800;
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxDim || h > maxDim) {
+                        if (w > h) {
+                            h = Math.round((h * maxDim) / w);
+                            w = maxDim;
+                        } else {
+                            w = Math.round((w * maxDim) / h);
+                            h = maxDim;
+                        }
+                    }
+                    const cvs = document.createElement('canvas');
+                    cvs.width = w;
+                    cvs.height = h;
+                    cvs.getContext('2d').drawImage(img, 0, 0, w, h);
+                    resolve(cvs.toDataURL('image/jpeg', 0.78).split(',')[1]);
+                };
+                img.onerror = reject;
+                img.src = ev.target.result;
+            };
+            reader.onerror = reject;
+            reader.readAsDataURL(file);
+        });
+
+        const fd = new FormData();
+        fd.append("image", base64);
+        const res = await fetch("https://api.imgbb.com/1/upload?key=" + IMGBB_API_KEY, { method: "POST", body: fd });
+        const json = await res.json();
+        if (json && json.success && json.data && json.data.url) {
+            return json.data.url;
+        }
+        throw new Error("اسکرین شاٹ اپلوڈ نہیں ہو سکا");
+    }
+
+    function renderWithdrawRequestsList() {
+        const pendingCount = allWithdraws.filter(w => w.status === "pending").length;
+        const badge = document.getElementById('badgeWithdrawCount');
+        if (badge) badge.innerText = `(${pendingCount} پینڈنگ / ${allWithdraws.length}) ▼`;
+
+        const container = document.getElementById('withdrawRequestsList');
+        if (!container) return;
+
+        if (!allWithdraws.length) {
+            container.innerHTML = `<div style="color:#ccc; font-size:13px;">کوئی ودڈرا ریکویسٹ موجود نہیں ہے۔</div>`;
+            return;
+        }
+
+        let html = "";
+        allWithdraws.forEach(w => {
+            const st = w.status || "pending";
+            const stLabel = st === "approved" ? "منظور شدہ" : (st === "rejected" ? "مسترد" : "زیرِ التواء");
+            const stClass = st === "approved" ? "status-approved" : (st === "rejected" ? "status-rejected" : "status-pending");
+            const wId = escapeJsSingleQuote(w.id);
+            const receiptUrl = w.receiptImage || w.screenshotUrl || "";
+            const safeReceipt = escapeJsSingleQuote(receiptUrl);
+
+            html += `<div class="admin-card" style="border-right-color:#d97706;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                    <b style="font-size:15px;">💸 Rs. ${Number(w.amount || 0).toFixed(0)}</b>
+                    <span class="status-pill ${stClass}">${stLabel}</span>
+                </div>
+                <div style="font-size:13px; margin-top:4px;">👤 شاپ کیپر: <b>${w.name || "—"}</b> | 📱 <b>${w.phone || "—"}</b></div>
+                <div style="font-size:12.5px; margin-top:3px; color:#475569;">⚙️ مشین: <b>${w.machineId || "—"}</b> | 🕒 ${w.dateTime || "—"}</div>
+                ${receiptUrl ? `<div><img src="${receiptUrl}" class="receipt-thumb" alt="Receipt" onclick="openFullImageView('${safeReceipt}', 'ودڈرا رسید / اسکرین شاٹ', event)"></div>` : ""}
+                <div class="admin-card-actions">
+                    <button type="button" class="btn-approve" onclick="approveWithdrawRequest('${wId}')">✅ منظور کریں</button>
+                    <button type="button" class="btn-reject" onclick="rejectWithdrawRequest('${wId}')">⛔ مسترد کریں</button>
+                    <button type="button" class="btn-delete" onclick="deleteWithdrawRequest('${wId}')">🗑 ڈلیٹ</button>
+                </div>
+            </div>`;
+        });
+        container.innerHTML = html;
+    }
+
+    async function approveWithdrawRequest(wId) {
+        const fileInput = document.getElementById('withdrawReceiptFile');
+        const file = fileInput && fileInput.files ? fileInput.files[0] : null;
+        let receiptUrl = "";
+
+        try {
+            if (file) {
+                receiptUrl = await uploadFileToImgBB(file);
+            }
+            const updatePayload = {
+                status: "approved",
+                approvedAtMs: Date.now(),
+                approvedDateTime: new Date().toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })
+            };
+            if (receiptUrl) {
+                updatePayload.receiptImage = receiptUrl;
+                updatePayload.screenshotUrl = receiptUrl;
+            }
+            await db.collection("withdraw_requests").doc(wId).set(updatePayload, { merge: true });
+            if (fileInput) fileInput.value = "";
+            alert(receiptUrl ? "✅ ودڈرا منظور ہو گیا اور گیلری رسید محفوظ ہو گئی!" : "✅ ودڈرا ریکویسٹ منظور ہو گئی!");
+        } catch (err) {
+            alert("خرابی: " + err.message);
+        }
+    }
+
+    function rejectWithdrawRequest(wId) {
+        if (!confirm("کیا آپ اس ودڈرا ریکویسٹ کو مسترد کرنا چاہتے ہیں؟")) return;
+        db.collection("withdraw_requests").doc(wId).set({
+            status: "rejected",
+            rejectedDateTime: new Date().toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })
+        }, { merge: true }).catch(err => alert("خرابی: " + err.message));
+    }
+
+    function deleteWithdrawRequest(wId) {
+        if (!confirm("کیا آپ اس ودڈرا ریکویسٹ کو ڈیلیٹ کرنا چاہتے ہیں؟")) return;
+        db.collection("withdraw_requests").doc(wId).delete().catch(err => alert("خرابی: " + err.message));
+    }
+
+    /* ================= WINNERS & PRIZES ================= */
+    db.collection("lucky_draw_results").orderBy("timestamp", "desc").onSnapshot(snap => {
+        let html = "";
+        pastWinnerPhones = [];
+        snap.forEach(doc => {
+            const w = doc.data() || {};
+            const normP = normalizePhoneKey(w.winner_phone || "");
+            if (normP) pastWinnerPhones.push(normP);
+
+            const safeName = escapeJsSingleQuote(w.winner_name || "");
+            const safePhone = escapeJsSingleQuote(w.winner_phone || "");
+            const safePrize = escapeJsSingleQuote(w.prize_name || "");
+            const safeImg = escapeJsSingleQuote(w.prize_image || "");
+            const safePrizeId = escapeJsSingleQuote(w.prize_id || "");
+
+            html += `<div class="winner-row-blink" onclick="reTriggerWinner('${doc.id}', '${safeName}', '${safePhone}', '${safePrize}', '${safeImg}', '${safePrizeId}')">
+                <div style="display:flex; align-items:center;">
+                    ${w.prize_image ? `<img src="${w.prize_image}" style="width:40px; height:40px; margin-left:10px; border-radius:5px; cursor:pointer;" onclick="openFullImageView('${safeImg}', '${safePrize}', event)">` : ""}
+                    <div style="text-align:right;">
+                        <b>${w.winner_name || "خوش نصیب"}</b><br>
+                        <small style="color:#333;">📞 ${w.winner_phone || ''}</small><br>
+                        <small style="color:#009688;">${w.prize_name || ''}</small>
+                    </div>
+                </div>
+                <button class="btn-delete" onclick="deleteWinner(event, '${doc.id}', '${safePrizeId}')">Del</button>
+            </div>`;
+        });
+        document.getElementById('winnersListContainer').innerHTML = html || "کوئی ونر نہیں";
+    });
+
+    db.collection("prizes").orderBy("timestamp", "desc").onSnapshot(snap => {
+        let html = "";
+        allPrizes = [];
+        snap.forEach(doc => {
+            const d = doc.data() || {};
+            allPrizes.push({ id: doc.id, ...d });
+            const limitNum = parseInt(d.limit || 0, 10) || 0;
+            const wonNum = parseInt(d.won_count || 0, 10) || 0;
+            const left = Math.max(0, limitNum - wonNum);
+            const safeName = escapeJsSingleQuote(d.name || "");
+            const safeImg = escapeJsSingleQuote(d.image || "");
+            html += `<div class="prize-row">
+                <div style="display:flex; align-items:center;">
+                    ${d.image ? `<img src="${d.image}" class="prize-img" onclick="openFullImageView('${safeImg}', '${safeName}', event)">` : ""}
+                    <div style="margin-right:10px; text-align:right;">
+                        <b>${d.name || "انعام"}</b><br><small>باقی: ${left} / ${limitNum}</small>
+                    </div>
+                </div>
+                <div style="display:flex; gap:5px;">
+                    <button class="btn-delete" onclick="deletePrize('${doc.id}')">حذف</button>
+                    ${left > 0 ? `<button class="btn-action" onclick="releasePrize('${doc.id}', '${safeName}', '${safeImg}')">نکالیں</button>` : '<span style="color:red; font-weight:bold; padding:8px;">ختم</span>'}
+                </div>
+            </div>`;
+        });
+        document.getElementById('prizesList').innerHTML = html || "کوئی انعام موجود نہیں";
+        renderPrizeReelOnScreen();
+    });
+
+    function deletePrize(id) {
+        if (confirm("کیا آپ واقعی اس انعام کو لسٹ سے ختم کرنا چاہتے ہیں؟")) {
+            db.collection("prizes").doc(id).delete().catch(err => alert("خرابی: " + err));
+        }
+    }
+
+    function reTriggerWinner(id, name, phone, pName, pImg, pId) {
+        if (confirm(`کیا آپ ${name} کا انعام دوبارہ LCD پر دکھانا چاہتے ہیں؟`)) {
+            db.collection("lucky_draw_results").doc(id).delete().then(() => {
+                db.collection("lucky_draw_results").add({
+                    winner_name: name,
+                    winner_phone: phone,
+                    prize_id: pId || "",
+                    prize_name: pName,
+                    prize_image: pImg,
+                    timestamp: firebase.firestore.FieldValue.serverTimestamp()
+                });
+                updateLCD(name, phone, pName, pImg);
+            });
+        }
+    }
+
+    function toggle(id) {
+        const el = document.getElementById(id);
+        el.style.display = (el.style.display === "block") ? "none" : "block";
+    }
+
+    function pickRandomUser() {
+        const nameInp = document.getElementById('winName');
+        const phoneInp = document.getElementById('winPhone');
+        const hint = document.getElementById('manualHintText');
+
+        nameInp.readOnly = true;
+        phoneInp.readOnly = true;
+        nameInp.classList.remove('manual-active');
+        phoneInp.classList.remove('manual-active');
+        if (hint) hint.style.display = "none";
+
+        const eligible = allCustomers.filter(u => !pastWinnerPhones.includes(normalizePhoneKey(u.phone)));
+        if (eligible.length === 0) return alert("سب کے انعامات نکل چکے ہیں یا کوئی کسٹمر موجود نہیں!");
+        const rand = eligible[Math.floor(Math.random() * eligible.length)];
+        nameInp.value = rand.name;
+        phoneInp.value = rand.phone;
+    }
+
+    function enableManualUser() {
+        const nameInp = document.getElementById('winName');
+        const phoneInp = document.getElementById('winPhone');
+        const hint = document.getElementById('manualHintText');
+
+        nameInp.readOnly = false;
+        phoneInp.readOnly = false;
+        nameInp.value = "";
+        phoneInp.value = "";
+        nameInp.classList.add('manual-active');
+        phoneInp.classList.add('manual-active');
+        if (hint) hint.style.display = "block";
+        nameInp.focus();
+    }
+
+    function releasePrize(id, pName, pImg) {
+        const n = document.getElementById('winName').value.trim();
+        const p = document.getElementById('winPhone').value.trim();
+        if (!n) return alert("پہلے آٹومیٹک یوزر سلیکٹ کریں یا مینوال نام لکھیں");
+        const finalPhone = p || "مینوال";
+        db.collection("lucky_draw_results").add({
+            winner_name: n,
+            winner_phone: finalPhone,
+            prize_id: id,
+            prize_name: pName,
+            prize_image: pImg,
+            timestamp: firebase.firestore.FieldValue.serverTimestamp()
+        });
+        db.collection("prizes").doc(id).update({ won_count: firebase.firestore.FieldValue.increment(1) });
+        updateLCD(n, finalPhone, pName, pImg);
+        document.getElementById('winName').value = "";
+        document.getElementById('winPhone').value = "";
+        alert("✅ انعام جاری ہو گیا!");
+    }
+
+    function filterUsers() {
+        const val = (document.getElementById('searchUser')?.value || "").toLowerCase().trim();
+        if (!val) return renderCustomers(allCustomers);
+        renderCustomers(allCustomers.filter(o =>
+            String(o.name || "").toLowerCase().includes(val) || String(o.phone || "").includes(val)
+        ));
+    }
+
+    async function uploadPrize() {
+        const name = document.getElementById('pName').value.trim();
+        const limitVal = parseInt(document.getElementById('pLimit').value, 10) || 1;
+        const file = document.getElementById('pImg').files[0];
+        const btn = document.getElementById('btnSavePrize');
+        if (!name || !file) return alert("انعام کا نام اور تصویر منتخب کریں");
+
+        btn.disabled = true;
+        btn.innerText = "اپلوڈ ہو رہا ہے...";
+        try {
+            const imageUrl = await uploadFileToImgBB(file);
+            await db.collection("prizes").add({
+                name: name,
+                limit: limitVal,
+                won_count: 0,
+                image: imageUrl,
+                timestamp: firebase.firestore.FieldValue.serverTimestamp()
+            });
+
+            document.getElementById('pName').value = "";
+            document.getElementById('pLimit').value = "";
+            document.getElementById('pImg').value = "";
+            alert("محفوظ ہو گیا!");
+        } catch (err) {
+            alert("خرابی: " + err.message);
+        } finally {
+            btn.disabled = false;
+            btn.innerText = "محفوظ کریں";
+        }
+    }
+
+    function deleteWinner(e, id, prizeId) {
+        e.stopPropagation();
+        if (confirm("ڈیلیٹ؟")) {
+            db.collection("lucky_draw_results").doc(id).delete().then(() => {
+                if (prizeId) {
+                    db.collection("prizes").doc(prizeId).get().then(doc => {
+                        if (doc.exists) {
+                            const curWon = parseInt(doc.data().won_count || 0, 10) || 0;
+                            if (curWon > 0) {
+                                db.collection("prizes").doc(prizeId).update({ won_count: curWon - 1 });
+                            }
+                        }
+                    }).catch(() => {});
+                }
+            });
+        }
+    }
+</script>
+</body>
+</html>
